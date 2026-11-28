@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo de cursos | Agenda-hub</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="cursos.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="index.html"><span class="brand-icon">▣</span><span>Agenda-hub</span></a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a href="index.html">Explorar tutores</a>
+        <a class="active" href="cursos.html">Cursos</a>
+        <a href="ser-tutor.html">Ser tutor</a>
+      </nav>
+      <div class="header-actions">
+        <a href="perfil.html" id="link-perfil" class="nav-link">Mi perfil</a>
+        <a class="create-account" href="registro.html">Crear cuenta</a>
+      </div>
+    </header>
+
+    <main class="catalogo">
+      <div class="catalogo-head">
+        <div>
+          <div class="eyebrow"><span>✧</span> CATÁLOGO</div>
+          <h1>Cursos disponibles</h1>
+          <p>Filtra por materia, modalidad, tutores destacados o cursos que todavía tienen lugar.</p>
+        </div>
+        <a class="btn-publicar" href="publicar-curso.html">Publicar un curso</a>
+      </div>
+
+      <form class="filtros" id="filtros">
+        <label>BUSCAR
+          <input id="q" type="search" placeholder="Curso, materia o tutor">
+        </label>
+        <label>MATERIA
+          <select id="materia"><option value="">Todas</option></select>
+        </label>
+        <label>MODALIDAD
+          <select id="modalidad">
+            <option value="">Todas</option>
+            <option value="presencial">Presencial</option>
+            <option value="online">En línea</option>
+            <option value="hibrida">Híbrida</option>
+          </select>
+        </label>
+        <label class="check"><input id="destacados" type="checkbox"> Tutores destacados</label>
+        <label class="check"><input id="conCupo" type="checkbox"> Con lugares</label>
+        <button type="submit">Filtrar</button>
+      </form>
+      <p class="estado" id="estado" role="status"></p>
+      <h2 class="seccion-titulo">Tutores destacados</h2>
+      <div class="curso-grid" id="destacadosLista"></div>
+      <h2 class="seccion-titulo">Todos los cursos</h2>
+      <div class="curso-grid" id="lista"></div>
+    </main>
+  </div>
+  <script src="api.js"></script>
+  <script src="sesion.js"></script>
+  <script src="cursos.js"></script>
+</body>
+</html>

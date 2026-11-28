@@ -39,6 +39,9 @@ function tarjetaTutor(t) {
     }
     tarjeta.append(lista);
   }
+  const perfil = el("a", "tutor-profile-link", "Ver perfil");
+  perfil.href = `tutor.html?id=${t.id}`;
+  tarjeta.append(perfil);
   return tarjeta;
 }
 

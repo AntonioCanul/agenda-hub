@@ -9,6 +9,12 @@ erDiagram
     USUARIOS ||--o{ VALORACIONES : "recibe (id_tutor)"
     USUARIOS ||--o{ MENSAJES : "envia (id_remitente)"
     USUARIOS ||--o{ MENSAJES : "recibe (id_destinatario)"
+    USUARIOS ||--o{ CURSOS : "publica (id_tutor)"
+    USUARIOS ||--o{ INSCRIPCIONES : "se inscribe (id_estudiante)"
+    USUARIOS ||--o{ MENSAJES_CURSO : "escribe (id_autor)"
+    CURSOS ||--o{ INSCRIPCIONES : "tiene cupo"
+    CURSOS ||--o{ MENSAJES_CURSO : "chat interno"
+    MATERIAS ||--o{ CURSOS : "clasifica"
 
     CATEGORIAS_SERVICIO ||--o{ SERVICIOS : "clasifica (id_categoria)"
     MATERIAS ||--o{ MATERIAS_SERVICIOS : "pertenece"
@@ -38,6 +44,7 @@ erDiagram
         string cubiculo_ubicacion
         string departamento
         text biografia
+        boolean destacado
         enum estado_solicitud "pendiente, aprobado, rechazado"
         datetime fecha_solicitud
     }
@@ -113,6 +120,33 @@ erDiagram
         int id_cita FK
         text contenido
         boolean leido
+        datetime fecha_envio
+    }
+
+    CURSOS {
+        int id_curso PK
+        int id_tutor FK
+        int id_materia FK
+        string titulo
+        text descripcion
+        enum modalidad "presencial, online, hibrida"
+        int cupo_maximo "1 a 200"
+        enum estado "publicado, cerrado"
+        date fecha_inicio
+    }
+
+    INSCRIPCIONES {
+        int id_inscripcion PK
+        int id_curso FK
+        int id_estudiante FK
+        enum estado "activa, cancelada"
+    }
+
+    MENSAJES_CURSO {
+        int id_mensaje PK
+        int id_curso FK
+        int id_autor FK
+        string contenido
         datetime fecha_envio
     }
 ```

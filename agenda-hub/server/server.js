@@ -16,6 +16,7 @@ app.use(cookieParser());
 // API
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/tutores", require("./routes/tutores"));
+app.use("/api/cursos", require("./routes/cursos"));
 app.use("/api", (req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 // Front-end (solo la carpeta public/, nunca el código del servidor ni el .env)

@@ -11,7 +11,7 @@ agenda-hub/
 │   ├── server.js
 │   ├── db.js
 │   ├── middleware/
-│   └── routes/        auth.js, tutores.js
+│   └── routes/        auth.js, tutores.js, cursos.js
 ├── database/
 │   ├── agenda_hub.sql     Estructura + datos semilla
 │   └── datos_prueba.sql   Tutores y estudiante de ejemplo (solo desarrollo)
@@ -25,6 +25,7 @@ agenda-hub/
 2. Crea la base de datos:
    ```bash
    mysql -u root -p < database/agenda_hub.sql
+   mysql -u root -p < database/cursos.sql         # si la base ya existía antes de los cursos
    mysql -u root -p < database/datos_prueba.sql   # opcional, solo desarrollo
    ```
 3. Crea un usuario de MySQL para la aplicación (no uses `root`):
@@ -53,6 +54,17 @@ Usuarios de prueba (si importaste `datos_prueba.sql`), contraseña `Demo12345`:
 | GET | `/api/auth/me` | Usuario con sesión activa |
 | POST | `/api/tutores/solicitud` | Envía solicitud para ser tutor (requiere sesión) |
 | GET | `/api/tutores?q=&fecha=` | Busca tutores aprobados por texto y/o fecha |
+| GET | `/api/tutores/:id` | Perfil público de quien publica cursos |
+| GET | `/api/cursos?q=&materia=&modalidad=&destacados=1&con_cupo=1` | Catálogo con filtros |
+| POST | `/api/cursos` | Publica un curso (tutor aprobado). Incluye `cupo_maximo` |
+| POST | `/api/cursos/:id/inscripcion` | Inscribe al alumno si queda cupo |
+| GET/POST | `/api/cursos/:id/mensajes` | Chat interno del curso (tutor e inscritos) |
+
+Un tutor se marca como destacado desde SQL (no desde el formulario, para que no se autodesigne):
+
+```sql
+UPDATE tutores_perfiles SET destacado = 1 WHERE id_usuario = ID;
+```
 
 ## Aprobar una solicitud de tutor
 

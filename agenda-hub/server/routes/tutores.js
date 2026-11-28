@@ -127,4 +127,50 @@ router.get("/", async (req, res) => {
   res.json({ tutores });
 });
 
+// GET /api/tutores/:id  -> perfil público de quien publica cursos
+router.get("/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "Tutor no válido." });
+
+  const [filas] = await pool.execute(
+    `SELECT u.id_usuario AS id, u.nombre, u.apellido,
+            tp.especialidad, tp.departamento, tp.cubiculo_ubicacion AS ubicacion,
+            tp.biografia, tp.destacado,
+            (SELECT ROUND(AVG(v.calificacion), 1) FROM valoraciones v WHERE v.id_tutor = u.id_usuario) AS promedio,
+            (SELECT COUNT(*) FROM valoraciones v WHERE v.id_tutor = u.id_usuario) AS total_valoraciones
+       FROM usuarios u
+       JOIN tutores_perfiles tp ON tp.id_usuario = u.id_usuario AND tp.estado_solicitud = 'aprobado'
+      WHERE u.id_usuario = ? AND u.estado = 'activo' AND u.rol = 'tutor'`,
+    [id]
+  );
+  if (!filas.length) return res.status(404).json({ error: "No encontramos ese perfil." });
+
+  const [cursos] = await pool.execute(
+    `SELECT c.id_curso AS id, c.titulo, c.modalidad, c.cupo_maximo,
+            m.nombre AS materia,
+            (SELECT COUNT(*) FROM inscripciones i
+              WHERE i.id_curso = c.id_curso AND i.estado = 'activa') AS inscritos
+       FROM cursos c
+       LEFT JOIN materias m ON m.id_materia = c.id_materia
+      WHERE c.id_tutor = ? AND c.estado = 'publicado'
+      ORDER BY c.fecha_creacion DESC`,
+    [id]
+  );
+
+  const tutor = filas[0];
+  tutor.destacado = Number(tutor.destacado) === 1;
+  tutor.cursos = cursos.map((c) => ({
+    id: c.id,
+    titulo: c.titulo,
+    modalidad: c.modalidad,
+    materia: c.materia,
+    cupo: {
+      inscritos: Number(c.inscritos),
+      maximo: c.cupo_maximo,
+      disponibles: Math.max(0, c.cupo_maximo - Number(c.inscritos))
+    }
+  }));
+  res.json({ tutor });
+});
+
 module.exports = router;

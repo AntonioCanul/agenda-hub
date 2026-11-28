@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Publicar curso | Agenda-hub</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="cuentas.css">
+  <link rel="stylesheet" href="cursos.css">
+</head>
+<body>
+  <header class="simple-header">
+    <a class="brand" href="index.html"><span class="brand-icon">▣</span><span>Agenda-hub</span></a>
+    <a class="back-link" href="cursos.html">Volver al catálogo</a>
+  </header>
+  <main class="form-page">
+    <span class="eyebrow">TUTOR</span>
+    <h1>Publicar un curso</h1>
+    <p class="meta">El curso aparece en el catálogo. Tú defines el límite de alumnos.</p>
+    <form id="formCurso" class="account-form" style="margin-top:22px">
+      <label>Título
+        <input name="titulo" maxlength="150" required placeholder="Ej. Cálculo diferencial en grupo">
+      </label>
+      <label>Descripción
+        <textarea name="descripcion" maxlength="4000" rows="5" placeholder="Qué van a ver y cómo trabajas"></textarea>
+      </label>
+      <div class="form-grid">
+        <label>Materia
+          <select name="id_materia" id="materia"><option value="">Sin materia</option></select>
+        </label>
+        <label>Modalidad
+          <select name="modalidad">
+            <option value="presencial">Presencial</option>
+            <option value="online">En línea</option>
+            <option value="hibrida">Híbrida</option>
+          </select>
+        </label>
+        <label>Límite de alumnos
+          <input name="cupo_maximo" type="number" min="1" max="200" value="20" required>
+        </label>
+        <label>Fecha de inicio
+          <input name="fecha_inicio" type="date">
+        </label>
+      </div>
+      <p class="form-message" id="mensaje" role="status"></p>
+      <button class="primary-button" type="submit">Publicar en el catálogo</button>
+    </form>
+  </main>
+  <script src="api.js"></script>
+  <script src="publicar-curso.js"></script>
+</body>
+</html>
