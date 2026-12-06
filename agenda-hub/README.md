@@ -34,12 +34,16 @@ agenda-hub/
    GRANT SELECT, INSERT, UPDATE, DELETE ON agenda_hub.* TO 'agenda_user'@'localhost';
    ```
 4. Copia `.env.example` a `.env` y llena tus datos (incluye un `JWT_SECRET` largo y aleatorio).
-5. Instala y ejecuta:
+5. Aplica las tablas del aula y las actividades con una cuenta de MySQL con permisos para crear y modificar tablas. Después, configura `.env` con el usuario limitado de la aplicación:
+   ```bash
+   node database/_aplicar.js
+   ```
+6. Instala y ejecuta:
    ```bash
    npm install
    npm start
    ```
-6. Abre http://localhost:3000
+7. Abre http://localhost:3000
 
 Usuarios de prueba (si importaste `datos_prueba.sql`), contraseña `Demo12345`:
 `laura.tutor@demo.com`, `carlos.tutor@demo.com`, `ana.estudiante@demo.com`.
@@ -55,10 +59,27 @@ Usuarios de prueba (si importaste `datos_prueba.sql`), contraseña `Demo12345`:
 | POST | `/api/tutores/solicitud` | Envía solicitud para ser tutor (requiere sesión) |
 | GET | `/api/tutores?q=&fecha=` | Busca tutores aprobados por texto y/o fecha |
 | GET | `/api/tutores/:id` | Perfil público de quien publica cursos |
+| GET | `/api/tutores/solicitudes` | Solicitudes pendientes (solo administrador) |
+| PATCH | `/api/tutores/solicitudes/:id` | Aprobar o rechazar una solicitud (solo administrador) |
 | GET | `/api/cursos?q=&materia=&modalidad=&destacados=1&con_cupo=1` | Catálogo con filtros |
 | POST | `/api/cursos` | Publica un curso (tutor aprobado). Incluye `cupo_maximo` |
+| DELETE | `/api/cursos/:id` | Elimina el curso propio y su contenido asociado |
 | POST | `/api/cursos/:id/inscripcion` | Inscribe al alumno si queda cupo |
 | GET/POST | `/api/cursos/:id/mensajes` | Chat interno del curso (tutor e inscritos) |
+| GET | `/api/aula/mios` | Cursos del maestro o del alumno con sesión |
+| GET | `/api/aula/:id?leccion=` | Aula: clases, recursos, foro y calificaciones |
+| POST | `/api/aula/:cursoId/lecciones` | Crear una lección (solo el maestro) |
+| DELETE | `/api/aula/:cursoId/lecciones/:leccionId` | Eliminar una lección (solo el maestro) |
+| POST | `/api/aula/:cursoId/lecciones/:leccionId/recursos/video` | Agregar un video de YouTube |
+| POST | `/api/aula/:cursoId/lecciones/:leccionId/recursos/pdf` | Subir apuntes PDF (máximo 15 MB) |
+
+Al publicar un curso, se abre su aula para crear lecciones. Desde «Administrar lecciones», el maestro puede agregar o eliminar lecciones, vincular actividades, insertar videos de YouTube y subir apuntes PDF (hasta 15 MB). Los alumnos inscritos pueden ver los recursos de sus lecciones.
+
+El aula está en `aula.html`. Las cuentas de maestro y alumno están en [cuentas.html](public/cuentas.html). Para crear las clases y los usuarios de demostración:
+
+```bash
+node database/sembrar-aula.js
+```
 
 Un tutor se marca como destacado desde SQL (no desde el formulario, para que no se autodesigne):
 
@@ -68,14 +89,19 @@ UPDATE tutores_perfiles SET destacado = 1 WHERE id_usuario = ID;
 
 ## Aprobar una solicitud de tutor
 
-Todavía no hay panel de administración. Mientras tanto, aprueba desde SQL (cambia `ID`):
+Para crear la cuenta administradora, usa el correo y la contraseña que quieras desde PowerShell:
 
-```sql
-START TRANSACTION;
-UPDATE tutores_perfiles SET estado_solicitud = 'aprobado' WHERE id_usuario = ID;
-UPDATE usuarios SET rol = 'tutor' WHERE id_usuario = ID;
-COMMIT;
+```powershell
+$env:ADMIN_EMAIL = Read-Host "Correo del administrador"
+$segura = Read-Host "Contraseña (mínimo 12 caracteres)" -AsSecureString
+$env:ADMIN_PASSWORD = (New-Object System.Net.NetworkCredential("", $segura)).Password
+node database\crear-admin.js
+Remove-Item Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD
 ```
+
+El script usa las credenciales de base de datos de `.env`. Si el correo ya pertenece a una cuenta, la convierte en administradora y reemplaza su contraseña. Inicia sesión con esa cuenta; se abrirá `admin.html`, donde podrás revisar, aprobar o rechazar las solicitudes pendientes.
+
+Desde el enlace «Cuentas» del panel también se pueden consultar las cuentas registradas. Esa lista solo es visible para administradores y, por seguridad, no muestra contraseñas.
 
 ## Seguridad
 

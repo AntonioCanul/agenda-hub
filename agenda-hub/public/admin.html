@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administración | Agenda-hub</title>
+  <link rel="stylesheet" href="aula.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="index.html"><span class="logo-mark">▣</span> Agenda-hub</a>
+    <nav class="top-nav">
+      <a class="pill" href="admin.html">Solicitudes</a>
+      <a href="cuentas.html">Cuentas</a>
+      <a href="cursos.html">Catálogo</a>
+    </nav>
+    <div class="top-actions">
+      <button class="boton-peligro" id="cerrarSesion" type="button">Cerrar sesión</button>
+      <span class="avatar-btn" id="quien">A</span>
+    </div>
+  </header>
+  <main class="pagina">
+    <h1>Solicitudes para ser tutor</h1>
+    <p class="aviso">Revisa la información y aprueba o rechaza cada solicitud.</p>
+    <p class="estado" id="estado" role="status" aria-live="polite"></p>
+    <section class="curso-lista" id="solicitudes" aria-live="polite"></section>
+  </main>
+  <script src="api.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

@@ -112,6 +112,9 @@ async function cargar() {
 
   const nota = el("p", "estado", "");
   const acciones = el("div", "acciones");
+  const entrar = el("a", "ver", "Entrar a la clase");
+  entrar.href = `aula.html?curso=${id}&leccion=1`;
+  acciones.append(entrar);
   if (!curso.es_mio) {
     const boton = el("button", curso.inscrito ? "secundario" : "", curso.inscrito ? "Cancelar inscripción" : "Inscribirme");
     boton.addEventListener("click", async () => {

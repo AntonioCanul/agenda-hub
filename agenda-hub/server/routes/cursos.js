@@ -1,8 +1,12 @@
+const fs = require("fs");
+const path = require("path");
 const routerSeguro = require("../middleware/routerSeguro");
 const pool = require("../db");
 const { requiereLogin, leerSesion } = require("../middleware/auth");
 
 const router = routerSeguro();
+const CARPETA_ENTREGAS = path.join(__dirname, "..", "..", "uploads", "entregas");
+const CARPETA_RECURSOS = path.join(__dirname, "..", "..", "uploads", "recursos-leccion");
 const texto = (valor) => (typeof valor === "string" ? valor.trim() : "");
 const escaparLike = (s) => s.replace(/[\\%_]/g, "\\$&");
 const MODALIDADES = ["presencial", "online", "hibrida"];
@@ -168,6 +172,71 @@ router.get("/:id", async (req, res) => {
   dato.inscrito = inscrito;
   dato.puede_chatear = dato.es_mio || inscrito;
   res.json({ curso: dato });
+});
+
+// DELETE /api/cursos/:id (solo quien creó el curso)
+router.delete("/:id", requiereLogin, async (req, res) => {
+  const id = idPositivo(req.params.id);
+  if (!id) return res.status(400).json({ error: "Curso no válido." });
+
+  const conn = await pool.getConnection();
+  let archivos = [];
+  try {
+    await conn.beginTransaction();
+    const [filas] = await conn.execute(
+      "SELECT id_tutor FROM cursos WHERE id_curso = ? FOR UPDATE",
+      [id]
+    );
+    if (!filas.length) {
+      await conn.rollback();
+      return res.status(404).json({ error: "No encontramos ese curso." });
+    }
+    if (Number(filas[0].id_tutor) !== Number(req.usuario.id)) {
+      await conn.rollback();
+      return res.status(403).json({ error: "Solo quien creó el curso puede eliminarlo." });
+    }
+
+    const [recursos] = await conn.execute(
+      `SELECT r.archivo_guardado
+         FROM recursos r
+         JOIN lecciones l ON l.id_leccion = r.id_leccion
+        WHERE l.id_curso = ? AND r.archivo_guardado IS NOT NULL`,
+      [id]
+    );
+    const [entregas] = await conn.execute(
+      `SELECT e.archivo_guardado
+         FROM entregas e
+         JOIN actividades a ON a.id_actividad = e.id_actividad
+        WHERE a.id_curso = ?`,
+      [id]
+    );
+    archivos = [
+      ...recursos.map((recurso) => [CARPETA_RECURSOS, recurso.archivo_guardado]),
+      ...entregas.map((entrega) => [CARPETA_ENTREGAS, entrega.archivo_guardado])
+    ];
+    await conn.execute("DELETE FROM cursos WHERE id_curso = ?", [id]);
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+
+  try {
+    for (const [carpeta, nombre] of archivos) {
+      const ruta = path.join(carpeta, path.basename(nombre));
+      try {
+        await fs.promises.unlink(ruta);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+  } catch (error) {
+    console.error("El curso fue eliminado, pero no se pudieron limpiar todos los archivos asociados.", error);
+    return res.status(500).json({ error: "El curso se eliminó, pero no se pudieron borrar todos los archivos asociados." });
+  }
+  res.json({ mensaje: "Curso eliminado junto con sus lecciones, actividades e inscripciones." });
 });
 
 // POST /api/cursos  (tutor aprobado)

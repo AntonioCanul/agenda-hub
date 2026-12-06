@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const pool = require("../db");
 
 const COOKIE_NAME = "agenda_token";
 
@@ -39,4 +40,21 @@ function requiereLogin(req, res, next) {
   next();
 }
 
-module.exports = { COOKIE_NAME, crearSesion, leerSesion, requiereLogin };
+async function requiereAdmin(req, res, next) {
+  const sesion = leerSesion(req);
+  if (!sesion) return res.status(401).json({ error: "Debes iniciar sesión." });
+  const [usuarios] = await pool.execute(
+    "SELECT rol FROM usuarios WHERE id_usuario = ? AND estado = 'activo'",
+    [sesion.id]
+  );
+  if (!usuarios.length) {
+    res.clearCookie(COOKIE_NAME);
+    return res.status(401).json({ error: "La sesión ya no es válida." });
+  }
+  if (usuarios[0].rol !== "admin")
+    return res.status(403).json({ error: "Solo un administrador puede realizar esta acción." });
+  req.usuario = { ...sesion, rol: "admin" };
+  next();
+}
+
+module.exports = { COOKIE_NAME, crearSesion, leerSesion, requiereLogin, requiereAdmin };

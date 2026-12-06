@@ -1,3 +1,7 @@
+const consulta = new URLSearchParams(location.search);
+const correoInicial = consulta.get("email");
+if (correoInicial) document.getElementById("email").value = correoInicial;
+
 const loginForm = document.getElementById("loginForm");
 const passwordInput = document.getElementById("password");
 const togglePassword = document.getElementById("togglePassword");
@@ -28,7 +32,9 @@ loginForm.addEventListener("submit", async (event) => {
   });
 
   if (ok) {
-    window.location.href = "index.html";
+    const next = consulta.get("next");
+    const seguro = next && /^[a-z0-9-]+\.html(\?[a-zA-Z0-9=&%.-]*)?$/.test(next);
+    window.location.href = seguro ? next : data.usuario.rol === "admin" ? "admin.html" : "mis-cursos.html";
     return;
   }
   formMessage.textContent = data.error || "No se pudo iniciar sesión.";

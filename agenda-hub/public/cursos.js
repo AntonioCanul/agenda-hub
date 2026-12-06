@@ -22,7 +22,9 @@ function tarjetaCurso(curso) {
   tarjeta.append(lugares);
   const ver = el("a", "ver", "Ver curso");
   ver.href = `curso.html?id=${curso.id}`;
-  tarjeta.append(ver);
+  const entrar = el("a", "ver", "Entrar a la clase");
+  entrar.href = `aula.html?curso=${curso.id}&leccion=1`;
+  tarjeta.append(ver, entrar);
   return tarjeta;
 }
 

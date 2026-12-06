@@ -42,5 +42,5 @@ document.getElementById("formCurso").addEventListener("submit", async (event) =>
     mensaje.textContent = data.error || "No se pudo publicar.";
     return;
   }
-  location.href = `curso.html?id=${data.id}`;
+  location.href = `aula.html?curso=${data.id}`;
 });
