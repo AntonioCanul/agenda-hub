@@ -16,16 +16,24 @@ function el(etiqueta, clase, contenido) {
   quien.textContent = (usuario.nombre[0] + usuario.apellido[0]).toUpperCase();
   quien.href = "perfil.html";
 
-  const { ok, data } = await api("/api/aula/mios");
   const estado = document.getElementById("estado");
   const lista = document.getElementById("lista");
-  const agenda = document.getElementById("agendaLista");
+
+  const { ok, data } = await api("/api/aula/mios");
   if (!ok) {
     estado.textContent = data.error || "No se pudieron cargar tus cursos.";
     return;
   }
   const cursos = data.cursos || [];
-  estado.textContent = cursos.length ? `${cursos.length} ${cursos.length === 1 ? "curso" : "cursos"}.` : "Todavía no tienes cursos. Revisa las cuentas de prueba.";
+  if (cursos.length) {
+    estado.textContent = `${cursos.length} ${cursos.length === 1 ? "curso" : "cursos"}.`;
+  } else {
+    estado.textContent = "Todavía no tienes cursos. ";
+    const enlace = el("a", "", "Explora el catálogo");
+    enlace.href = "cursos.html";
+    estado.append(enlace, " e inscríbete en uno.");
+  }
+
   for (const curso of cursos) {
     const fila = el("article", "curso-fila");
     const texto = el("div");
@@ -57,10 +65,5 @@ function el(etiqueta, clase, contenido) {
     }
     fila.append(texto, acciones);
     lista.append(fila);
-
-    const cita = el("article", "curso-fila");
-    cita.append(el("div", "", ""));
-    cita.firstChild.append(el("h2", "", curso.titulo), el("p", "", curso.fecha_inicio ? `Inicia el ${curso.fecha_inicio}` : "Sin fecha de inicio"));
-    agenda.append(cita);
   }
 })();

@@ -3,30 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cuentas de prueba | Agenda-hub</title>
+  <title>Cuentas | Agenda-hub</title>
   <link rel="stylesheet" href="aula.css">
 </head>
 <body>
   <header class="topbar">
     <a class="logo" href="index.html"><span class="logo-mark">▣</span> Agenda-hub</a>
     <nav class="top-nav">
-      <a href="cursos.html">Explora los cursos</a>
-      <a href="mis-cursos.html">Mis cursos</a>
-      <a href="mis-cursos.html#agenda">Agenda</a>
+      <a href="admin.html">Solicitudes</a>
+      <a class="pill" href="cuentas.html">Cuentas</a>
+      <a href="cursos.html">Catálogo</a>
     </nav>
     <div class="top-actions">
-      <a class="avatar-btn" href="login.html">?</a>
+      <button class="boton-peligro" id="cerrarSesion" type="button">Cerrar sesión</button>
+      <span class="avatar-btn" id="quien">A</span>
     </div>
   </header>
   <main class="pagina">
-    <h1>Cuentas de cada curso</h1>
-    <p class="aviso">El usuario es el correo. Entra y abre Mis cursos para llegar al aula de esa clase.</p>
+    <h1>Cuentas registradas</h1>
+    <p class="aviso">Solo visible para administradores. Las contraseñas no se muestran; cada usuario conserva la que eligió al registrarse.</p>
     <section id="cuentasRegistradas" class="cuentas-registradas" hidden>
       <div class="centro-head">
-        <h2>Cuentas registradas</h2>
+        <h2>Usuarios</h2>
         <button class="primario" id="actualizarCuentas" type="button">Actualizar</button>
       </div>
-      <p class="aviso">Solo visible para administradores. Las contraseñas no se muestran; cada usuario conserva la que eligió al registrarse.</p>
       <p class="estado" id="estadoCuentas" role="status" aria-live="polite"></p>
       <div class="tabla-scroll">
         <table class="cuenta-tabla">
@@ -37,31 +37,6 @@
         </table>
       </div>
     </section>
-    <table class="cuenta-tabla">
-      <thead>
-        <tr><th>Curso</th><th>Rol</th><th>Usuario</th><th>Contraseña</th><th></th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Matemáticas: introducción a la estadística</td><td>Maestro</td><td>carlos.mendez@demo.com</td><td>Maestro123</td><td><a href="login.html?email=carlos.mendez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Matemáticas: introducción a la estadística</td><td>Alumna</td><td>lucia.martinez@demo.com</td><td>Alumno123</td><td><a href="login.html?email=lucia.martinez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Matemáticas: introducción a la estadística</td><td>Alumno</td><td>jose.perez@demo.com</td><td>Alumno123</td><td><a href="login.html?email=jose.perez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Cálculo diferencial en grupo</td><td>Maestra</td><td>laura.tutor@demo.com</td><td>Demo12345</td><td><a href="login.html?email=laura.tutor@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Cálculo diferencial en grupo</td><td>Alumna</td><td>ana.estudiante@demo.com</td><td>Demo12345</td><td><a href="login.html?email=ana.estudiante@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Cálculo diferencial en grupo</td><td>Alumno</td><td>luis.gomez@demo.com</td><td>Alumno123</td><td><a href="login.html?email=luis.gomez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Estructuras de datos</td><td>Maestro</td><td>carlos.tutor@demo.com</td><td>Demo12345</td><td><a href="login.html?email=carlos.tutor@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Estructuras de datos</td><td>Alumno</td><td>pedro.sanchez@demo.com</td><td>Alumno123</td><td><a href="login.html?email=pedro.sanchez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Estructuras de datos</td><td>Alumna</td><td>elena.cruz@demo.com</td><td>Alumno123</td><td><a href="login.html?email=elena.cruz@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Álgebra lineal aplicada</td><td>Maestra</td><td>laura.tutor@demo.com</td><td>Demo12345</td><td><a href="login.html?email=laura.tutor@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Álgebra lineal aplicada</td><td>Alumna</td><td>sofia.ramirez@demo.com</td><td>Alumno123</td><td><a href="login.html?email=sofia.ramirez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Álgebra lineal aplicada</td><td>Alumno</td><td>hugo.diaz@demo.com</td><td>Alumno123</td><td><a href="login.html?email=hugo.diaz@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Programación orientada a objetos</td><td>Maestro</td><td>carlos.tutor@demo.com</td><td>Demo12345</td><td><a href="login.html?email=carlos.tutor@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Programación orientada a objetos</td><td>Alumno</td><td>diego.navarro@demo.com</td><td>Alumno123</td><td><a href="login.html?email=diego.navarro@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Programación orientada a objetos</td><td>Alumna</td><td>valeria.ortiz@demo.com</td><td>Alumno123</td><td><a href="login.html?email=valeria.ortiz@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Fundamentos de bases de datos</td><td>Maestro</td><td>carlos.tutor@demo.com</td><td>Demo12345</td><td><a href="login.html?email=carlos.tutor@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Fundamentos de bases de datos</td><td>Alumna</td><td>maria.lopez@demo.com</td><td>Alumno123</td><td><a href="login.html?email=maria.lopez@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-        <tr><td>Fundamentos de bases de datos</td><td>Alumno</td><td>andres.gil@demo.com</td><td>Alumno123</td><td><a href="login.html?email=andres.gil@demo.com&next=mis-cursos.html">Entrar</a></td></tr>
-      </tbody>
-    </table>
   </main>
   <script src="api.js"></script>
   <script src="cuentas.js"></script>

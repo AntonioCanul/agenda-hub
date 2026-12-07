@@ -53,11 +53,24 @@ async function actualizarCuentas() {
 
 async function iniciarCuentas() {
   const respuesta = await api("/api/auth/me");
-  if (!respuesta.ok || !respuesta.data.usuario || respuesta.data.usuario.rol !== "admin") return;
+  const usuario = respuesta.data && respuesta.data.usuario;
+  if (!respuesta.ok || !usuario) {
+    location.href = "login.html?next=cuentas.html";
+    return;
+  }
+  if (usuario.rol !== "admin") {
+    location.href = "mis-cursos.html";
+    return;
+  }
+  document.getElementById("quien").textContent = `${usuario.nombre[0]}${usuario.apellido[0]}`.toUpperCase();
   panelCuentas.hidden = false;
   await actualizarCuentas();
   setInterval(actualizarCuentas, 15000);
 }
 
+document.getElementById("cerrarSesion").addEventListener("click", async () => {
+  await api("/api/auth/logout", { method: "POST" });
+  location.href = "index.html";
+});
 document.getElementById("actualizarCuentas").addEventListener("click", actualizarCuentas);
 iniciarCuentas();

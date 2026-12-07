@@ -178,3 +178,25 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eef2f7; 
   .pizarra { grid-template-columns: 1fr; min-height: 200px; }
   .curso-fila { flex-direction: column; align-items: flex-start; }
 }
+
+/* ===== Agenda ===== */
+.agenda-resumen { margin: 0 0 14px; color: #64748b; font-size: 14px; }
+.agenda-dia { margin: 18px 0 8px; font-size: 14px; font-weight: 800; color: #334155; }
+.agenda-dia small { font-weight: 500; color: #64748b; text-transform: none; margin-left: 6px; }
+.agenda-item { border-left: 4px solid #2f6bff; }
+.agenda-item.vencida { border-left-color: #dc2626; }
+.agenda-item.hoy { border-left-color: #f59e0b; }
+.agenda-item.hecha { border-left-color: #16a34a; }
+.agenda-item.pasada { opacity: .75; }
+.etiqueta {
+  display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: #eaf1ff; color: #1d4ed8; white-space: nowrap;
+}
+.etiqueta.vencida { background: #fee2e2; color: #b91c1c; }
+.etiqueta.hoy { background: #fef3c7; color: #b45309; }
+.etiqueta.hecha { background: #dcfce7; color: #15803d; }
+.etiqueta.neutra { background: #eef2f7; color: #475569; }
+.agenda-anteriores { margin-top: 20px; }
+.agenda-anteriores summary { cursor: pointer; font-weight: 700; color: #475569; margin-bottom: 8px; }
+/* Los botones dentro de una fila de curso conservan su texto blanco */
+.curso-fila a.primario { color: white; }

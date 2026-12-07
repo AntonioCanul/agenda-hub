@@ -19,6 +19,7 @@ app.use("/api/admin", require("./routes/admin"));
 app.use("/api/tutores", require("./routes/tutores"));
 app.use("/api/cursos", require("./routes/cursos"));
 app.use("/api/aula", require("./routes/aula"));
+app.use("/api/agenda", require("./routes/agenda"));
 app.use("/api", (req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 
 // Front-end (solo la carpeta public/, nunca el código del servidor ni el .env)

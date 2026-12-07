@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda | Agenda-hub</title>
+  <link rel="stylesheet" href="aula.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="index.html"><span class="logo-mark">▣</span> Agenda-hub</a>
+    <nav class="top-nav">
+      <a href="cursos.html">Explora los cursos</a>
+      <a href="mis-cursos.html">Mis cursos</a>
+      <a class="pill" href="agenda.html">Agenda</a>
+    </nav>
+    <div class="top-actions">
+      <a class="avatar-btn" id="quien" href="login.html">?</a>
+    </div>
+  </header>
+  <main class="pagina">
+    <h1>Agenda</h1>
+    <p class="aviso">Inicio de tus cursos y fechas de entrega de tus actividades.</p>
+    <p class="estado" id="estado" role="status" aria-live="polite">Cargando...</p>
+    <div class="curso-lista" id="agendaLista"></div>
+  </main>
+  <script src="api.js"></script>
+  <script src="agenda.js"></script>
+</body>
+</html>
