@@ -245,3 +245,4 @@
 .btn-primary:hover {
     background-color: #2c5282;
 }
+.promo-card[hidden] { display: none; }

@@ -15,6 +15,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('apellido').value = data.usuario.apellido || '';
         document.getElementById('correo').value = data.usuario.correo || ''; 
 
+        // El rol real y, si ya es admin o tutor, se oculta la invitación a ser tutor
+        const roles = { admin: 'Administrador', tutor: 'Tutor', estudiante: 'Estudiante' };
+        document.querySelector('.user-info .role').textContent = roles[data.usuario.rol] || 'Estudiante';
+        if (data.usuario.rol !== 'estudiante') {
+            document.querySelector('.promo-card').hidden = true;
+        }
+        if (data.usuario.rol === 'admin') {
+            const menu = document.querySelector('.sidebar-menu');
+            menu.querySelector('a[href="publicar-curso.html"]').parentElement.remove();
+            menu.querySelector('a[href="mis-cursos.html"]').parentElement.remove();
+        }
+
         // 3. Actualizar el texto "Mi perfil" de la barra lateral por el nombre real
         const nombreSidebar = document.querySelector('.user-info h2');
         if (nombreSidebar) {

@@ -70,3 +70,13 @@
   .filtros, .detalle { grid-template-columns: 1fr; }
   .catalogo-head { flex-direction: column; align-items: flex-start; }
 }
+
+.btn-publicar[hidden] { display: none; }
+
+/* Los filtros ya no se salen de su caja en ventanas medianas */
+.filtros label { min-width: 0; }
+.filtros input:not([type="checkbox"]), .filtros select { width: 100%; min-width: 0; }
+.filtros label.check { flex-direction: row; align-items: center; }
+@media (min-width: 861px) and (max-width: 1150px) {
+  .filtros { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

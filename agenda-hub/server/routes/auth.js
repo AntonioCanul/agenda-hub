@@ -110,17 +110,16 @@ router.put('/perfil', async (req, res) => {
   if (!nombre || !apellido) {
     return res.status(400).json({ error: "El nombre y el apellido son obligatorios." });
   }
-
-  try {
-    // Usamos pool.execute e id_usuario para respetar tu base de datos original
-    await pool.execute(
-      'UPDATE usuarios SET nombre = ?, apellido = ? WHERE id_usuario = ?', 
-      [nombre, apellido, sesion.id]
-    );
-    res.json({ message: "Perfil actualizado exitosamente" });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+  if (nombre.length > 100 || apellido.length > 100) {
+    return res.status(400).json({ error: "Algún campo es demasiado largo." });
   }
+
+  // Si falla, routerSeguro lo manda al manejador central (sin mostrar detalles internos)
+  await pool.execute(
+    "UPDATE usuarios SET nombre = ?, apellido = ? WHERE id_usuario = ?",
+    [nombre, apellido, sesion.id]
+  );
+  res.json({ message: "Perfil actualizado exitosamente" });
 });
 
 module.exports = router;
