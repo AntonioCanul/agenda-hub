@@ -10,6 +10,7 @@ const CARPETA_RECURSOS = path.join(__dirname, "..", "..", "uploads", "recursos-l
 const texto = (valor) => (typeof valor === "string" ? valor.trim() : "");
 const escaparLike = (s) => s.replace(/[\\%_]/g, "\\$&");
 const MODALIDADES = ["presencial", "online", "hibrida"];
+const ESTADOS_CURSO = ["publicado", "borrador", "cerrado"];
 
 function idPositivo(valor) {
   const n = Number(valor);
@@ -77,7 +78,7 @@ function publicar(curso, sesion) {
   };
 }
 
-// GET /api/cursos/filtros  -> materias para el catálogo
+// GET /api/cursos/filtros -> materias para el catálogo
 router.get("/filtros", async (req, res) => {
   const [materias] = await pool.execute(
     "SELECT id_materia AS id, clave, nombre FROM materias ORDER BY nombre"
@@ -174,6 +175,61 @@ router.get("/:id", async (req, res) => {
   res.json({ curso: dato });
 });
 
+// PUT /api/cursos/:id (editar tutoría - solo el tutor dueño)
+router.put("/:id", requiereLogin, async (req, res) => {
+  const id = idPositivo(req.params.id);
+  if (!id) return res.status(400).json({ error: "Curso no válido." });
+
+  const [filas] = await pool.execute(
+    `SELECT c.id_tutor,
+            (SELECT COUNT(*) FROM inscripciones i WHERE i.id_curso = c.id_curso AND i.estado = 'activa') AS inscritos
+       FROM cursos c WHERE c.id_curso = ?`,
+    [id]
+  );
+  if (!filas.length) return res.status(404).json({ error: "No encontramos ese curso." });
+  if (Number(filas[0].id_tutor) !== Number(req.usuario.id))
+    return res.status(403).json({ error: "Solo el tutor creador puede editar esta tutoría." });
+
+  const titulo = texto(req.body.titulo);
+  const descripcion = texto(req.body.descripcion) || null;
+  const modalidad = texto(req.body.modalidad) || "presencial";
+  const cupo = Number(req.body.cupo_maximo);
+  const materia = req.body.id_materia ? idPositivo(req.body.id_materia) : null;
+  const fecha = texto(req.body.fecha_inicio) || null;
+  const estado = texto(req.body.estado) || "publicado";
+
+  if (!titulo) return res.status(400).json({ error: "Escribe el título de la tutoría." });
+  if (titulo.length > 150 || (descripcion && descripcion.length > 4000))
+    return res.status(400).json({ error: "El título o la descripción son demasiado largos." });
+  if (!MODALIDADES.includes(modalidad))
+    return res.status(400).json({ error: "Elige una modalidad válida." });
+  if (!ESTADOS_CURSO.includes(estado))
+    return res.status(400).json({ error: "Estado de tutoría no válido." });
+  if (!Number.isInteger(cupo) || cupo < 1 || cupo > 200)
+    return res.status(400).json({ error: "El límite de alumnos debe estar entre 1 y 200." });
+  if (cupo < Number(filas[0].inscritos))
+    return res.status(400).json({ error: `Ya hay ${filas[0].inscritos} alumnos inscritos; el cupo no puede ser menor.` });
+  if (req.body.id_materia && !materia)
+    return res.status(400).json({ error: "La materia no es válida." });
+  if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha))
+    return res.status(400).json({ error: "La fecha de inicio no es válida." });
+
+  if (materia) {
+    const [existe] = await pool.execute("SELECT 1 FROM materias WHERE id_materia = ?", [materia]);
+    if (!existe.length) return res.status(400).json({ error: "Esa materia no existe." });
+  }
+
+  await pool.execute(
+    `UPDATE cursos
+        SET id_materia = ?, titulo = ?, descripcion = ?, modalidad = ?,
+            cupo_maximo = ?, fecha_inicio = ?, estado = ?
+      WHERE id_curso = ?`,
+    [materia, titulo, descripcion, modalidad, cupo, fecha, estado, id]
+  );
+
+  res.json({ id, mensaje: "Los cambios de la tutoría se guardaron correctamente." });
+});
+
 // DELETE /api/cursos/:id (solo quien creó el curso)
 router.delete("/:id", requiereLogin, async (req, res) => {
   const id = idPositivo(req.params.id);
@@ -239,7 +295,7 @@ router.delete("/:id", requiereLogin, async (req, res) => {
   res.json({ mensaje: "Curso eliminado junto con sus lecciones, actividades e inscripciones." });
 });
 
-// POST /api/cursos  (tutor aprobado)
+// POST /api/cursos (tutor aprobado)
 router.post("/", requiereLogin, async (req, res) => {
   if (!(await tutorAprobado(req.usuario.id)))
     return res.status(403).json({ error: "Solo un tutor aprobado puede publicar un curso." });

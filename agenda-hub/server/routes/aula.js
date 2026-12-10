@@ -33,6 +33,35 @@ function subirArchivo(req, res, next) {
   });
 }
 
+// Multer para material de apoyo del tutor en actividades (opcional, hasta 15 MB)
+const uploadApoyo = multer({
+  storage: multer.diskStorage({
+    destination: CARPETA_RECURSOS,
+    filename: (req, file, cb) => {
+      const ext = EXTENSIONES.includes(path.extname(file.originalname).toLowerCase())
+        ? path.extname(file.originalname).toLowerCase()
+        : "";
+      cb(null, `act-${Date.now()}-${Math.random().toString(16).slice(2)}${ext}`);
+    }
+  }),
+  limits: { fileSize: 15 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!EXTENSIONES.includes(ext)) {
+      return cb(new Error("El archivo debe ser PDF, Word, imagen, TXT o ZIP de hasta 15 MB."));
+    }
+    cb(null, true);
+  }
+});
+
+function subirArchivoApoyoOpcional(req, res, next) {
+  if (!req.is("multipart/form-data")) return next();
+  uploadApoyo.single("archivo")(req, res, (error) => {
+    if (error) return res.status(400).json({ error: error.message || "No se pudo subir el archivo de apoyo." });
+    next();
+  });
+}
+
 const subirPdf = multer({
   storage: multer.diskStorage({
     destination: CARPETA_RECURSOS,
@@ -79,14 +108,25 @@ function idPositivo(valor) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+async function borrarArchivoSeguro(carpeta, nombreArchivo) {
+  if (!nombreArchivo) return;
+  const ruta = path.join(carpeta, path.basename(nombreArchivo));
+  try {
+    await fs.promises.unlink(ruta);
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error("No se pudo borrar archivo:", ruta, error);
+  }
+}
+
 async function accesoCurso(idCurso, idUsuario) {
   const [filas] = await pool.execute(
-    `SELECT c.id_curso AS id, c.titulo, c.id_tutor, c.fecha_inicio,
+    `SELECT c.id_curso AS id, c.titulo, c.descripcion, c.modalidad, c.cupo_maximo,
+            c.estado, c.id_materia, c.id_tutor, c.fecha_inicio,
             u.nombre AS tutor_nombre, u.apellido AS tutor_apellido
        FROM cursos c
        JOIN usuarios u ON u.id_usuario = c.id_tutor
-      WHERE c.id_curso = ? AND c.estado = 'publicado'`,
-    [idCurso]
+      WHERE c.id_curso = ? AND (c.estado = 'publicado' OR c.id_tutor = ?)`,
+    [idCurso, idUsuario]
   );
   if (!filas.length) return null;
   const curso = filas[0];
@@ -128,7 +168,7 @@ async function requiereTutorDeLeccion(req, res, next) {
 // GET /api/aula/mios
 router.get("/mios", requiereLogin, async (req, res) => {
   const [filas] = await pool.execute(
-    `SELECT c.id_curso AS id, c.titulo, c.fecha_inicio, c.modalidad,
+    `SELECT c.id_curso AS id, c.titulo, c.fecha_inicio, c.modalidad, c.estado,
             u.nombre AS tutor_nombre, u.apellido AS tutor_apellido,
             (c.id_tutor = ?) AS es_mio,
             (SELECT COUNT(*) FROM lecciones l WHERE l.id_curso = c.id_curso) AS lecciones,
@@ -137,11 +177,10 @@ router.get("/mios", requiereLogin, async (req, res) => {
               WHERE l.id_curso = c.id_curso AND p.id_usuario = ? AND p.completada = 1) AS completadas
        FROM cursos c
        JOIN usuarios u ON u.id_usuario = c.id_tutor
-      WHERE c.estado = 'publicado'
-        AND (c.id_tutor = ? OR EXISTS (
+      WHERE (c.id_tutor = ? OR (c.estado = 'publicado' AND EXISTS (
           SELECT 1 FROM inscripciones i
            WHERE i.id_curso = c.id_curso AND i.id_estudiante = ? AND i.estado = 'activa'
-        ))
+        )))
       ORDER BY c.fecha_inicio IS NULL, c.fecha_inicio, c.titulo`,
     [req.usuario.id, req.usuario.id, req.usuario.id, req.usuario.id]
   );
@@ -154,6 +193,7 @@ router.get("/mios", requiereLogin, async (req, res) => {
         titulo: c.titulo,
         fecha_inicio: c.fecha_inicio,
         modalidad: c.modalidad,
+        estado: c.estado,
         es_mio: Number(c.es_mio) === 1,
         tutor: `${c.tutor_nombre} ${c.tutor_apellido}`,
         progreso: total ? Math.round((hechas / total) * 100) : 0,
@@ -171,6 +211,18 @@ router.get("/:cursoId", requiereLogin, async (req, res) => {
   if (!acceso) return res.status(404).json({ error: "No encontramos ese curso." });
   if (!acceso.permitido)
     return res.status(403).json({ error: "Entra con la cuenta del maestro o de un alumno inscrito en este curso." });
+
+  const infoCurso = {
+    id: acceso.curso.id,
+    titulo: acceso.curso.titulo,
+    descripcion: acceso.curso.descripcion,
+    modalidad: acceso.curso.modalidad,
+    estado: acceso.curso.estado,
+    fecha_inicio: acceso.curso.fecha_inicio,
+    materia: acceso.curso.id_materia ? { id: acceso.curso.id_materia } : null,
+    cupo: { maximo: acceso.curso.cupo_maximo },
+    tutor: `${acceso.curso.tutor_nombre} ${acceso.curso.tutor_apellido}`
+  };
 
   const [lecciones] = await pool.execute(
     `SELECT l.id_leccion AS id, l.numero, l.titulo, l.resumen, l.formula, l.puntos, l.duracion,
@@ -197,12 +249,7 @@ router.get("/:cursoId", requiereLogin, async (req, res) => {
     );
     return res.json({
       rol: acceso.esTutor ? "tutor" : "alumno",
-      curso: {
-        id: acceso.curso.id,
-        titulo: acceso.curso.titulo,
-        fecha_inicio: acceso.curso.fecha_inicio,
-        tutor: `${acceso.curso.tutor_nombre} ${acceso.curso.tutor_apellido}`
-      },
+      curso: infoCurso,
       progreso: 0,
       participantes: personas.map((p) => ({
         id: p.id,
@@ -285,7 +332,8 @@ router.get("/:cursoId", requiereLogin, async (req, res) => {
   );
 
   const [actividades] = await pool.execute(
-    `SELECT a.id_actividad AS id, a.titulo, a.descripcion, a.fecha_entrega, a.id_leccion, l.numero
+    `SELECT a.id_actividad AS id, a.titulo, a.descripcion, a.fecha_entrega,
+            a.nombre_archivo, a.archivo_guardado, a.id_leccion, l.numero
        FROM actividades a
        LEFT JOIN lecciones l ON l.id_leccion = a.id_leccion
       WHERE a.id_curso = ?
@@ -344,12 +392,7 @@ router.get("/:cursoId", requiereLogin, async (req, res) => {
 
   res.json({
     rol: acceso.esTutor ? "tutor" : "alumno",
-    curso: {
-      id: acceso.curso.id,
-      titulo: acceso.curso.titulo,
-      fecha_inicio: acceso.curso.fecha_inicio,
-      tutor: `${acceso.curso.tutor_nombre} ${acceso.curso.tutor_apellido}`
-    },
+    curso: infoCurso,
     progreso: Math.round((hechas / lecciones.length) * 100),
     participantes: personas.map((p) => ({
       id: p.id,
@@ -393,6 +436,10 @@ router.get("/:cursoId", requiereLogin, async (req, res) => {
       titulo: a.titulo,
       descripcion: a.descripcion,
       fecha_entrega: a.fecha_entrega,
+      archivoNombre: a.nombre_archivo || null,
+      archivoUrl: a.archivo_guardado
+        ? `/api/aula/${idCurso}/actividades/${a.id}/archivo`
+        : null,
       leccionId: a.id_leccion,
       numero: a.numero,
       entregas: entregas
@@ -505,6 +552,38 @@ router.post("/:cursoId/lecciones", requiereLogin, async (req, res) => {
   }
 });
 
+// PUT /api/aula/:cursoId/lecciones/:leccionId (editar lección existente)
+router.put("/:cursoId/lecciones/:leccionId", requiereLogin, async (req, res) => {
+  const idCurso = idPositivo(req.params.cursoId);
+  const idLeccion = idPositivo(req.params.leccionId);
+  const titulo = texto(req.body.titulo);
+  const resumen = texto(req.body.resumen) || null;
+  const formula = texto(req.body.formula) || null;
+  const puntos = texto(req.body.puntos) || null;
+  const duracion = texto(req.body.duracion) || "08:00";
+
+  if (!idCurso || !idLeccion) return res.status(400).json({ error: "Datos no válidos." });
+  if (!titulo) return res.status(400).json({ error: "Escribe el título de la lección." });
+  if (titulo.length > 150 || (resumen && resumen.length > 500) ||
+      (formula && formula.length > 200) || (puntos && puntos.length > 300))
+    return res.status(400).json({ error: "El contenido de la lección supera el límite permitido." });
+  if (!/^\d{1,3}:[0-5]\d$/.test(duracion))
+    return res.status(400).json({ error: "La duración debe tener el formato minutos:segundos." });
+
+  if (!(await esTutorDelCurso(idCurso, req.usuario.id)))
+    return res.status(403).json({ error: "Solo el maestro puede editar las lecciones." });
+  if (!(await leccionDelCurso(idCurso, idLeccion)))
+    return res.status(404).json({ error: "No encontramos esa lección." });
+
+  await pool.execute(
+    `UPDATE lecciones
+        SET titulo = ?, resumen = ?, formula = ?, puntos = ?, duracion = ?
+      WHERE id_leccion = ? AND id_curso = ?`,
+    [titulo, resumen, formula, puntos, duracion, idLeccion, idCurso]
+  );
+  res.json({ mensaje: "Lección actualizada." });
+});
+
 router.delete("/:cursoId/lecciones/:leccionId", requiereLogin, async (req, res) => {
   const idCurso = idPositivo(req.params.cursoId);
   const idLeccion = idPositivo(req.params.leccionId);
@@ -519,12 +598,7 @@ router.delete("/:cursoId/lecciones/:leccionId", requiereLogin, async (req, res) 
   );
   await pool.execute("DELETE FROM lecciones WHERE id_leccion = ? AND id_curso = ?", [idLeccion, idCurso]);
   for (const recurso of recursos) {
-    const ruta = path.join(CARPETA_RECURSOS, path.basename(recurso.archivo_guardado));
-    try {
-      await fs.promises.unlink(ruta);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
+    await borrarArchivoSeguro(CARPETA_RECURSOS, recurso.archivo_guardado);
   }
   res.json({ mensaje: "Lección eliminada. Sus actividades y evaluaciones quedaron desvinculadas del curso." });
 });
@@ -554,22 +628,14 @@ router.post("/:cursoId/lecciones/:leccionId/recursos/pdf", requiereLogin, requie
   const idCurso = idPositivo(req.params.cursoId);
   const idLeccion = idPositivo(req.params.leccionId);
   if (!idCurso || !idLeccion) {
-    if (req.file) await fs.promises.unlink(req.file.path);
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
     return res.status(400).json({ error: "Datos no válidos." });
   }
   if (!req.file) return res.status(400).json({ error: "Selecciona un PDF de hasta 15 MB." });
   const titulo = texto(req.body.titulo);
   if (!titulo || titulo.length > 150) {
-    await fs.promises.unlink(req.file.path);
+    await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
     return res.status(400).json({ error: "Escribe un título de hasta 150 caracteres." });
-  }
-  if (!(await esTutorDelCurso(idCurso, req.usuario.id))) {
-    await fs.promises.unlink(req.file.path);
-    return res.status(403).json({ error: "Solo el maestro puede agregar recursos." });
-  }
-  if (!(await leccionDelCurso(idCurso, idLeccion))) {
-    await fs.promises.unlink(req.file.path);
-    return res.status(404).json({ error: "No encontramos esa lección." });
   }
 
   try {
@@ -579,7 +645,7 @@ router.post("/:cursoId/lecciones/:leccionId/recursos/pdf", requiereLogin, requie
     );
     res.status(201).json({ id: resultado.insertId, mensaje: "Apunte PDF agregado a la lección." });
   } catch (error) {
-    await fs.promises.unlink(req.file.path);
+    await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
     throw error;
   }
 });
@@ -595,7 +661,7 @@ router.get("/:cursoId/recursos/:recursoId/archivo", requiereLogin, async (req, r
     `SELECT r.archivo_guardado
        FROM recursos r
        JOIN lecciones l ON l.id_leccion = r.id_leccion
-      WHERE r.id_recurso = ? AND l.id_curso = ? AND r.tipo = 'pdf'`,
+      WHERE r.id_recurso = ? AND l.id_curso = ? AND r.archivo_guardado IS NOT NULL`,
     [idRecurso, idCurso]
   );
   const archivo = filas[0] && filas[0].archivo_guardado;
@@ -621,38 +687,190 @@ router.delete("/:cursoId/recursos/:recursoId", requiereLogin, async (req, res) =
   if (!filas.length) return res.status(404).json({ error: "No encontramos ese recurso." });
   await pool.execute("DELETE FROM recursos WHERE id_recurso = ?", [idRecurso]);
   if (filas[0].archivo_guardado) {
-    const ruta = path.join(CARPETA_RECURSOS, path.basename(filas[0].archivo_guardado));
-    try {
-      await fs.promises.unlink(ruta);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
+    await borrarArchivoSeguro(CARPETA_RECURSOS, filas[0].archivo_guardado);
   }
   res.json({ mensaje: "Recurso eliminado." });
 });
 
-router.post("/:cursoId/actividades", requiereLogin, async (req, res) => {
+// PATCH /api/aula/:cursoId/lecciones/:leccionId/recursos/reordenar
+router.patch("/:cursoId/lecciones/:leccionId/recursos/reordenar", requiereLogin, requiereTutorDeLeccion, async (req, res) => {
+  const idLeccion = idPositivo(req.params.leccionId);
+  const ordenIds = Array.isArray(req.body.orden) ? req.body.orden.map(idPositivo).filter(Boolean) : [];
+  if (!ordenIds.length) return res.status(400).json({ error: "Lista de orden no válida." });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (let i = 0; i < ordenIds.length; i++) {
+      await conn.execute(
+        "UPDATE recursos SET orden = ? WHERE id_recurso = ? AND id_leccion = ?",
+        [i + 1, ordenIds[i], idLeccion]
+      );
+    }
+    await conn.commit();
+    res.json({ mensaje: "Orden actualizado." });
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+});
+
+// POST /api/aula/:cursoId/actividades (soporta JSON o FormData con archivo de apoyo)
+router.post("/:cursoId/actividades", requiereLogin, subirArchivoApoyoOpcional, async (req, res) => {
   const idCurso = idPositivo(req.params.cursoId);
   const titulo = texto(req.body.titulo);
   const descripcion = texto(req.body.descripcion);
   const fecha = texto(req.body.fecha_entrega) || null;
-  if (!idCurso) return res.status(400).json({ error: "Curso no válido." });
-  if (!titulo || !descripcion) return res.status(400).json({ error: "Escribe el título y las instrucciones." });
-  if (titulo.length > 150 || descripcion.length > 2000)
+
+  if (!idCurso) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(400).json({ error: "Curso no válido." });
+  }
+  if (!titulo || !descripcion) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(400).json({ error: "Escribe el título y las instrucciones." });
+  }
+  if (titulo.length > 150 || descripcion.length > 2000) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
     return res.status(400).json({ error: "El texto de la actividad es demasiado largo." });
-  if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha))
+  }
+  if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
     return res.status(400).json({ error: "La fecha de entrega no es válida." });
+  }
 
   const acceso = await accesoCurso(idCurso, req.usuario.id);
-  if (!acceso || !acceso.esTutor) return res.status(403).json({ error: "Solo el maestro puede crear actividades." });
+  if (!acceso || !acceso.esTutor) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(403).json({ error: "Solo el maestro puede crear actividades." });
+  }
   const leccion = await leccionOpcional(idCurso, req.body.leccionId);
-  if (leccion === false) return res.status(400).json({ error: "La clase no pertenece a este curso." });
+  if (leccion === false) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(400).json({ error: "La clase no pertenece a este curso." });
+  }
 
-  const [resultado] = await pool.execute(
-    "INSERT INTO actividades (id_curso, id_leccion, titulo, descripcion, fecha_entrega) VALUES (?, ?, ?, ?, ?)",
-    [idCurso, leccion, titulo, descripcion, fecha]
+  const nombreArchivo = req.file ? path.basename(req.file.originalname).slice(0, 180) : null;
+  const archivoGuardado = req.file ? req.file.filename : null;
+
+  try {
+    const [resultado] = await pool.execute(
+      `INSERT INTO actividades (id_curso, id_leccion, titulo, descripcion, fecha_entrega, nombre_archivo, archivo_guardado)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [idCurso, leccion, titulo, descripcion, fecha, nombreArchivo, archivoGuardado]
+    );
+    res.status(201).json({ id: resultado.insertId, mensaje: "Actividad publicada." });
+  } catch (error) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    throw error;
+  }
+});
+
+// GET /api/aula/:cursoId/actividades/:actividadId/archivo (descargar archivo guía del tutor)
+router.get("/:cursoId/actividades/:actividadId/archivo", requiereLogin, async (req, res) => {
+  const idCurso = idPositivo(req.params.cursoId);
+  const idActividad = idPositivo(req.params.actividadId);
+  if (!idCurso || !idActividad) return res.status(400).json({ error: "Datos no válidos." });
+
+  const acceso = await accesoCurso(idCurso, req.usuario.id);
+  if (!acceso || !acceso.permitido) return res.status(403).json({ error: "No perteneces a este curso." });
+
+  const [filas] = await pool.execute(
+    "SELECT nombre_archivo, archivo_guardado FROM actividades WHERE id_actividad = ? AND id_curso = ?",
+    [idActividad, idCurso]
   );
-  res.status(201).json({ id: resultado.insertId, mensaje: "Actividad publicada." });
+  const act = filas[0];
+  if (!act || !act.archivo_guardado) return res.status(404).json({ error: "Esta actividad no tiene archivo adjunto." });
+
+  const ruta = path.join(CARPETA_RECURSOS, path.basename(act.archivo_guardado));
+  if (!fs.existsSync(ruta)) return res.status(404).json({ error: "El archivo ya no está en el servidor." });
+  res.download(ruta, act.nombre_archivo || "material-actividad");
+});
+
+// PUT /api/aula/:cursoId/actividades/:actividadId (editar actividad)
+router.put("/:cursoId/actividades/:actividadId", requiereLogin, subirArchivoApoyoOpcional, async (req, res) => {
+  const idCurso = idPositivo(req.params.cursoId);
+  const idActividad = idPositivo(req.params.actividadId);
+  const titulo = texto(req.body.titulo);
+  const descripcion = texto(req.body.descripcion);
+  const fecha = texto(req.body.fecha_entrega) || null;
+
+  if (!idCurso || !idActividad) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(400).json({ error: "Datos no válidos." });
+  }
+  if (!titulo || !descripcion) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(400).json({ error: "Escribe el título y las instrucciones." });
+  }
+  if (!(await esTutorDelCurso(idCurso, req.usuario.id))) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(403).json({ error: "Solo el maestro puede editar actividades." });
+  }
+
+  const [previas] = await pool.execute(
+    "SELECT archivo_guardado FROM actividades WHERE id_actividad = ? AND id_curso = ?",
+    [idActividad, idCurso]
+  );
+  if (!previas.length) {
+    if (req.file) await borrarArchivoSeguro(CARPETA_RECURSOS, req.file.filename);
+    return res.status(404).json({ error: "No encontramos esa actividad." });
+  }
+
+  if (req.file) {
+    const nombreArchivo = path.basename(req.file.originalname).slice(0, 180);
+    await pool.execute(
+      `UPDATE actividades
+          SET titulo = ?, descripcion = ?, fecha_entrega = ?, nombre_archivo = ?, archivo_guardado = ?
+        WHERE id_actividad = ? AND id_curso = ?`,
+      [titulo, descripcion, fecha, nombreArchivo, req.file.filename, idActividad, idCurso]
+    );
+    if (previas[0].archivo_guardado) {
+      await borrarArchivoSeguro(CARPETA_RECURSOS, previas[0].archivo_guardado);
+    }
+  } else {
+    await pool.execute(
+      `UPDATE actividades
+          SET titulo = ?, descripcion = ?, fecha_entrega = ?
+        WHERE id_actividad = ? AND id_curso = ?`,
+      [titulo, descripcion, fecha, idActividad, idCurso]
+    );
+  }
+
+  res.json({ mensaje: "Actividad actualizada." });
+});
+
+// DELETE /api/aula/:cursoId/actividades/:actividadId (eliminar actividad y sus archivos)
+router.delete("/:cursoId/actividades/:actividadId", requiereLogin, async (req, res) => {
+  const idCurso = idPositivo(req.params.cursoId);
+  const idActividad = idPositivo(req.params.actividadId);
+  if (!idCurso || !idActividad) return res.status(400).json({ error: "Datos no válidos." });
+  if (!(await esTutorDelCurso(idCurso, req.usuario.id)))
+    return res.status(403).json({ error: "Solo el maestro puede eliminar actividades." });
+
+  const [filas] = await pool.execute(
+    "SELECT archivo_guardado FROM actividades WHERE id_actividad = ? AND id_curso = ?",
+    [idActividad, idCurso]
+  );
+  if (!filas.length) return res.status(404).json({ error: "No encontramos esa actividad." });
+
+  const [entregas] = await pool.execute(
+    "SELECT archivo_guardado FROM entregas WHERE id_actividad = ?",
+    [idActividad]
+  );
+
+  await pool.execute("DELETE FROM actividades WHERE id_actividad = ? AND id_curso = ?", [idActividad, idCurso]);
+
+  if (filas[0].archivo_guardado) {
+    await borrarArchivoSeguro(CARPETA_RECURSOS, filas[0].archivo_guardado);
+  }
+  for (const e of entregas) {
+    await borrarArchivoSeguro(CARPETA_ENTREGAS, e.archivo_guardado);
+  }
+
+  res.json({ mensaje: "Actividad eliminada." });
 });
 
 router.post("/:cursoId/actividades/:actividadId/entrega", requiereLogin, subirArchivo, async (req, res) => {
@@ -776,6 +994,8 @@ router.post("/:cursoId/evaluaciones/:evalId/responder", requiereLogin, async (re
 
   const acceso = await accesoCurso(idCurso, req.usuario.id);
   if (!acceso || !acceso.permitido) return res.status(403).json({ error: "No perteneces a este curso." });
+  if (acceso.esTutor) return res.status(403).json({ error: "El tutor no puede responder su propia evaluación." });
+
   const [existe] = await pool.execute(
     "SELECT id_evaluacion FROM evaluaciones WHERE id_evaluacion = ? AND id_curso = ?",
     [idEval, idCurso]

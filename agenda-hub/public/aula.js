@@ -27,17 +27,23 @@ function formato(total) {
   return `${Math.floor(seguro / 60)}:${String(seguro % 60).padStart(2, "0")}`;
 }
 
+function tamanoLegible(bytes) {
+  if (!bytes) return "";
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(2)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 function leccionActual() {
   return datos.lecciones.find((l) => l.numero === datos.leccionNumero) || datos.lecciones[0];
 }
 
-function ir(numero, mantenerVista) {
+function ir(numero, mantenerVista, indiceRecurso = 0) {
   if (!numero) return;
   const url = new URL(location.href);
   url.searchParams.set("leccion", numero);
   history.pushState({}, "", url);
   if (mantenerVista) vista = mantenerVista;
-  recursoActivo = 0;
+  recursoActivo = indiceRecurso;
   segundos = 0;
   detener();
   cargar();
@@ -72,11 +78,15 @@ function pintarMenu() {
   cabecera.append(el("span", "grafica", "▤"));
   cabecera.append(el("strong", "", datos.curso.titulo));
   lado.append(cabecera);
+
   const etiqueta = el("div", "progreso-etiqueta");
-  etiqueta.append(el("span", "", "Progreso de la tutoría"), el("span", "", `${datos.progreso}%`));
+  etiqueta.append(
+    el("span", "", datos.rol === "tutor" ? "Panel del tutor" : "Progreso de la tutoría"),
+    el("span", "", datos.rol === "tutor" ? `${datos.participantes?.length || 1} miembros` : `${datos.progreso}%`)
+  );
   const barra = el("div", "barra");
   const relleno = document.createElement("span");
-  relleno.style.width = `${datos.progreso}%`;
+  relleno.style.width = datos.rol === "tutor" ? "100%" : `${datos.progreso}%`;
   barra.append(relleno);
   lado.append(etiqueta, barra);
 
@@ -85,12 +95,16 @@ function pintarMenu() {
     ["contenido", "Contenido de la tutoría"],
     ["foro", "Foro de la tutoría"],
     ["chat", "Chat de la tutoría"],
-    ["recursos", "Recursos"],
+    ["recursos", "Recursos y archivos"],
     ["actividades", "Actividades"],
     ["evaluaciones", "Evaluaciones"],
     ["calificaciones", "Calificaciones"]
   ];
-  if (datos.rol === "tutor") opciones.push(["lecciones", "Administrar lecciones"]);
+  if (datos.rol === "tutor") {
+    opciones.push(["lecciones", "Administrar lecciones"]);
+    opciones.push(["configuracion", "Editar tutoría"]);
+  }
+
   for (const [id, nombre] of opciones) {
     const boton = el("button", vista === id ? "activo" : "", nombre);
     boton.type = "button";
@@ -160,6 +174,7 @@ function vistaContenido(leccion) {
   const caja = document.createDocumentFragment();
   const recurso = leccion.recursos[recursoActivo] || leccion.recursos[0];
   const youtubeId = recurso && recurso.tipo === "video" ? idYoutube(recurso.detalle) : null;
+
   if (youtubeId) {
     const video = document.createElement("iframe");
     video.className = "video-embed";
@@ -170,11 +185,22 @@ function vistaContenido(leccion) {
     video.referrerPolicy = "strict-origin-when-cross-origin";
     caja.append(video);
   } else if (recurso && recurso.archivoUrl) {
-    const enlace = el("a", "primario", "Abrir apuntes PDF");
+    const visor = document.createElement("iframe");
+    visor.className = "video-embed";
+    visor.src = recurso.archivoUrl;
+    visor.title = recurso.titulo;
+    visor.style.minHeight = "420px";
+    visor.style.background = "#fff";
+
+    const barraPdf = el("div", "badges");
+    barraPdf.style.margin = "8px 0 14px";
+    const enlace = el("a", "primario", `Abrir o descargar "${recurso.titulo}"`);
     enlace.href = recurso.archivoUrl;
     enlace.target = "_blank";
     enlace.rel = "noopener noreferrer";
-    caja.append(enlace);
+    barraPdf.append(enlace);
+
+    caja.append(visor, barraPdf);
   } else if (!recurso || recurso.tipo === "video") {
     caja.append(bloquePizarra(leccion));
     const barra = el("div", "reproductor");
@@ -218,7 +244,7 @@ function vistaContenido(leccion) {
       });
       caja.append(fila);
     });
-    if (!leccion.completada) {
+    if (!leccion.completada && datos.rol !== "tutor") {
       const completar = el("button", "primario", "Marcar sesión como completada");
       completar.type = "button";
       completar.style.marginTop = "8px";
@@ -240,27 +266,103 @@ function vistaContenido(leccion) {
   return caja;
 }
 
+async function moverRecurso(leccion, indiceActual, direccion) {
+  const destino = indiceActual + direccion;
+  if (destino < 0 || destino >= leccion.recursos.length) return;
+
+  const copia = [...leccion.recursos];
+  const [movido] = copia.splice(indiceActual, 1);
+  copia.splice(destino, 0, movido);
+
+  const respuesta = await api(
+    `/api/aula/${cursoId}/lecciones/${leccion.id}/recursos/reordenar`,
+    {
+      method: "PATCH",
+      body: { orden: copia.map((r) => r.id) }
+    }
+  );
+  if (respuesta.ok) {
+    recursoActivo = 0;
+    cargar();
+  }
+}
+
 function listaRecursos(soloActual) {
   const caja = document.createDocumentFragment();
-  const origen = soloActual ? [leccionActual()] : datos.lecciones;
+  const actual = leccionActual();
+
+  if (datos.rol === "tutor" && actual) {
+    const panelSubida = el("div", "gestion-recursos");
+    panelSubida.style.marginBottom = "16px";
+    panelSubida.append(el("h3", "", `Subir material a Lección ${actual.numero}: ${actual.titulo}`));
+    panelSubida.append(formularioPdf(actual), formularioVideo(actual));
+    caja.append(panelSubida);
+  }
+
+  const origen = soloActual ? [actual] : datos.lecciones;
   for (const leccion of origen) {
+    if (!leccion) continue;
     if (!soloActual) caja.append(el("h3", "", `Lección ${leccion.numero}. ${leccion.titulo}`));
-    for (const item of leccion.recursos) {
+    if (!leccion.recursos.length) {
+      caja.append(el("p", "aviso", "No hay recursos en esta lección."));
+    }
+    leccion.recursos.forEach((item, indice) => {
       const fila = el("div", "recurso");
       fila.append(el("strong", "", item.titulo));
+
+      const controles = el("div", "");
+      controles.style.display = "flex";
+      controles.style.alignItems = "center";
+      controles.style.gap = "6px";
+
       if (item.archivoUrl) {
-        const enlace = el("a", "", "Abrir PDF");
+        const enlace = el("a", "", "Abrir / Descargar");
         enlace.href = item.archivoUrl;
         enlace.target = "_blank";
         enlace.rel = "noopener noreferrer";
         enlace.addEventListener("click", (event) => event.stopPropagation());
-        fila.append(enlace);
-      } else if (item.detalle) fila.append(el("small", "", item.tipo === "video" ? "Video" : "Ver"));
+        controles.append(enlace);
+      } else if (item.detalle) {
+        controles.append(el("small", "", item.tipo === "video" ? "Video" : "Ver"));
+      }
+
+      if (datos.rol === "tutor") {
+        const subir = el("button", "", "↑");
+        subir.type = "button";
+        subir.title = "Subir posición";
+        subir.disabled = indice === 0;
+        subir.addEventListener("click", (event) => {
+          event.stopPropagation();
+          moverRecurso(leccion, indice, -1);
+        });
+
+        const bajar = el("button", "", "↓");
+        bajar.type = "button";
+        bajar.title = "Bajar posición";
+        bajar.disabled = indice === leccion.recursos.length - 1;
+        bajar.addEventListener("click", (event) => {
+          event.stopPropagation();
+          moverRecurso(leccion, indice, 1);
+        });
+
+        const eliminar = el("button", "boton-peligro", "Quitar");
+        eliminar.type = "button";
+        eliminar.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          if (!confirm(`¿Eliminar el recurso "${item.titulo}"?`)) return;
+          const respuesta = await api(`/api/aula/${cursoId}/recursos/${item.id}`, { method: "DELETE" });
+          if (respuesta.ok) cargar();
+        });
+
+        controles.append(subir, bajar, eliminar);
+      }
+
+      fila.append(controles);
       fila.addEventListener("click", () => {
-        ir(leccion.numero, "contenido");
+        ir(leccion.numero, "contenido", indice);
       });
       caja.append(fila);
-    }
+    });
   }
   return caja;
 }
@@ -270,7 +372,9 @@ function bloqueNotas(leccion) {
   const area = document.createElement("textarea");
   area.maxLength = 2000;
   area.value = datos.nota || "";
-  area.placeholder = "Escribe tus apuntes de esta sesión";
+  area.placeholder = datos.rol === "tutor"
+    ? "Guía o notas personales del tutor para esta sesión"
+    : "Escribe tus apuntes de esta sesión";
   const estado = el("p", "estado", "");
   const boton = el("button", "primario", "Guardar nota");
   boton.type = "submit";
@@ -278,10 +382,12 @@ function bloqueNotas(leccion) {
   caja.addEventListener("submit", async (event) => {
     event.preventDefault();
     estado.textContent = "Guardando...";
+    boton.disabled = true;
     const respuesta = await api(`/api/aula/${cursoId}/nota`, {
       method: "PUT",
       body: { leccionId: leccion.id, texto: area.value }
     });
+    boton.disabled = false;
     estado.textContent = respuesta.ok ? respuesta.data.mensaje : (respuesta.data.error || "No se guardó.");
   });
   return caja;
@@ -295,9 +401,108 @@ function campoTexto(placeholder, requerido) {
   return input;
 }
 
+// Nuevo formulario integrado para editar los datos de la tutoría directamente en el aula
+function bloqueConfiguracionTutoria() {
+  const caja = el("section", "gestion-curso");
+  caja.append(el("h2", "", "Configuración de la tutoría"));
+  caja.append(el("p", "aviso", "Actualiza la información general, cupo o disponibilidad de tu curso."));
+
+  const form = el("form", "nota-box");
+
+  const titulo = campoTexto("Título de la tutoría", true);
+  titulo.maxLength = 150;
+  titulo.value = datos.curso.titulo || "";
+
+  const descripcion = document.createElement("textarea");
+  descripcion.maxLength = 4000;
+  descripcion.rows = 4;
+  descripcion.placeholder = "Descripción, temario o requisitos de la tutoría";
+  descripcion.value = datos.curso.descripcion || "";
+
+  const modalidad = document.createElement("select");
+  modalidad.className = "campo";
+  for (const [val, etiqueta] of [["presencial", "Modalidad: Presencial"], ["online", "Modalidad: En línea"], ["hibrida", "Modalidad: Híbrida"]]) {
+    const opt = el("option", "", etiqueta);
+    opt.value = val;
+    if (datos.curso.modalidad === val) opt.selected = true;
+    modalidad.append(opt);
+  }
+
+  const cupo = document.createElement("input");
+  cupo.type = "number";
+  cupo.className = "campo";
+  cupo.min = 1;
+  cupo.max = 200;
+  cupo.required = true;
+  cupo.placeholder = "Cupo máximo de alumnos";
+  cupo.value = datos.curso.cupo?.maximo || 20;
+
+  const fechaInicio = document.createElement("input");
+  fechaInicio.type = "date";
+  fechaInicio.className = "campo";
+  if (datos.curso.fecha_inicio) {
+    fechaInicio.value = String(datos.curso.fecha_inicio).slice(0, 10);
+  }
+
+  const estadoCurso = document.createElement("select");
+  estadoCurso.className = "campo";
+  for (const [val, etiqueta] of [
+    ["publicado", "Estado: Publicado (visible en catálogo)"],
+    ["borrador", "Estado: Borrador (oculto para nuevos alumnos)"],
+    ["cerrado", "Estado: Cerrado (inscripciones cerradas)"]
+  ]) {
+    const opt = el("option", "", etiqueta);
+    opt.value = val;
+    if ((datos.curso.estado || "publicado") === val) opt.selected = true;
+    estadoCurso.append(opt);
+  }
+
+  const estado = el("p", "estado", "");
+  const boton = el("button", "primario", "Guardar cambios de la tutoría");
+  boton.type = "submit";
+
+  form.append(
+    el("label", "", "Título"), titulo,
+    el("label", "", "Descripción"), descripcion,
+    el("label", "", "Modalidad"), modalidad,
+    el("label", "", "Cupo máximo"), cupo,
+    el("label", "", "Fecha de inicio"), fechaInicio,
+    el("label", "", "Visibilidad"), estadoCurso,
+    estado, boton
+  );
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    boton.disabled = true;
+    estado.textContent = "Guardando cambios...";
+
+    const respuesta = await api(`/api/cursos/${cursoId}`, {
+      method: "PUT",
+      body: {
+        titulo: titulo.value,
+        descripcion: descripcion.value,
+        modalidad: modalidad.value,
+        cupo_maximo: Number(cupo.value),
+        fecha_inicio: fechaInicio.value || null,
+        id_materia: datos.curso.materia?.id || null,
+        estado: estadoCurso.value
+      }
+    });
+
+    boton.disabled = false;
+    estado.textContent = respuesta.ok
+      ? (respuesta.data.mensaje || "Cambios guardados.")
+      : (respuesta.data.error || "No se pudieron guardar los cambios.");
+    if (respuesta.ok) cargar();
+  });
+
+  caja.append(form);
+  return caja;
+}
+
 function formularioLeccion() {
   const form = el("form", "nota-box");
-  form.append(el("strong", "", "Crear una lección"));
+  form.append(el("strong", "", "Crear una nueva lección"));
   const titulo = campoTexto("Título de la lección", true);
   titulo.maxLength = 150;
   const resumen = document.createElement("textarea");
@@ -311,11 +516,13 @@ function formularioLeccion() {
   form.append(titulo, resumen, duracion, estado, boton);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    boton.disabled = true;
     estado.textContent = "Creando...";
     const respuesta = await api(`/api/aula/${cursoId}/lecciones`, {
       method: "POST",
       body: { titulo: titulo.value, resumen: resumen.value, duracion: duracion.value || "08:00" }
     });
+    boton.disabled = false;
     if (!respuesta.ok) {
       estado.textContent = respuesta.data.error || "No se pudo crear la lección.";
       return;
@@ -339,11 +546,13 @@ function formularioVideo(leccion) {
   form.append(titulo, url, estado, boton);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    boton.disabled = true;
     estado.textContent = "Guardando...";
     const respuesta = await api(`/api/aula/${cursoId}/lecciones/${leccion.id}/recursos/video`, {
       method: "POST",
       body: { titulo: titulo.value, url: url.value }
     });
+    boton.disabled = false;
     if (!respuesta.ok) {
       estado.textContent = respuesta.data.error || "No se pudo agregar el video.";
       return;
@@ -355,31 +564,55 @@ function formularioVideo(leccion) {
 
 function formularioPdf(leccion) {
   const form = el("form", "nota-box");
-  form.append(el("strong", "", "Subir apuntes PDF"));
-  const titulo = campoTexto("Título de los apuntes", true);
+  form.append(el("strong", "", "Subir material o apuntes (PDF)"));
+  const titulo = campoTexto("Título del documento", true);
   titulo.maxLength = 150;
+
   const archivo = document.createElement("input");
   archivo.type = "file";
   archivo.accept = ".pdf,application/pdf";
   archivo.required = true;
+
+  const infoArchivo = el("small", "aviso", "Máximo 15 MB · Formato PDF");
+  archivo.addEventListener("change", () => {
+    const f = archivo.files[0];
+    if (!f) {
+      infoArchivo.textContent = "Máximo 15 MB · Formato PDF";
+      return;
+    }
+    infoArchivo.textContent = `Seleccionado: ${f.name} (${tamanoLegible(f.size)})`;
+    if (!titulo.value.trim()) {
+      titulo.value = f.name.replace(/\.pdf$/i, "").slice(0, 150);
+    }
+  });
+
   const estado = el("p", "estado", "");
-  const boton = el("button", "primario", "Subir PDF");
+  const boton = el("button", "primario", "Subir archivo");
   boton.type = "submit";
-  form.append(titulo, archivo, estado, boton);
+  form.append(titulo, archivo, infoArchivo, estado, boton);
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!archivo.files[0]) {
+    const f = archivo.files[0];
+    if (!f) {
       estado.textContent = "Selecciona un archivo PDF.";
+      return;
+    }
+    if (f.size > 15 * 1024 * 1024) {
+      estado.textContent = "El archivo supera el límite de 15 MB.";
       return;
     }
     const cuerpo = new FormData();
     cuerpo.append("titulo", titulo.value);
-    cuerpo.append("archivo", archivo.files[0]);
-    estado.textContent = "Subiendo...";
+    cuerpo.append("archivo", f);
+
+    boton.disabled = true;
+    estado.textContent = "Subiendo documento...";
     const respuesta = await enviarArchivo(
       `/api/aula/${cursoId}/lecciones/${leccion.id}/recursos/pdf`,
       cuerpo
     );
+    boton.disabled = false;
     if (!respuesta.ok) {
       estado.textContent = respuesta.data.error || "No se pudo subir el PDF.";
       return;
@@ -389,6 +622,7 @@ function formularioPdf(leccion) {
   return form;
 }
 
+// Reemplaza bloqueGestionLecciones en public/aula.js por esta versión con edición inline:
 function bloqueGestionLecciones(leccion) {
   const caja = el("section", "gestion-curso");
   caja.append(el("h2", "", "Administrar lecciones"));
@@ -402,16 +636,18 @@ function bloqueGestionLecciones(leccion) {
   const lista = el("div", "gestion-lecciones");
   for (const item of datos.lecciones) {
     const fila = el("div", "gestion-leccion");
-    const enlace = el("a", "", `${item.numero}. ${item.titulo}`);
+    const esActiva = leccion && item.id === leccion.id;
+    const enlace = el("a", esActiva ? "activo" : "", `${esActiva ? "▶ " : ""}${item.numero}. ${item.titulo} (${item.duracion})`);
     enlace.href = `aula.html?curso=${cursoId}&leccion=${item.numero}`;
     enlace.addEventListener("click", (event) => {
       event.preventDefault();
       ir(item.numero, "lecciones");
     });
+
     const eliminar = el("button", "boton-peligro", "Eliminar");
     eliminar.type = "button";
     eliminar.addEventListener("click", async () => {
-      if (!confirm(`¿Eliminar la lección "${item.titulo}"? Sus actividades y evaluaciones quedarán desvinculadas de la tutoría.`)) return;
+      if (!confirm(`¿Eliminar la lección "${item.titulo}"? Sus actividades y evaluaciones quedarán desvinculadas.`)) return;
       const respuesta = await api(`/api/aula/${cursoId}/lecciones/${item.id}`, { method: "DELETE" });
       if (!respuesta.ok) {
         alert(respuesta.data.error || "No se pudo eliminar la lección.");
@@ -419,15 +655,51 @@ function bloqueGestionLecciones(leccion) {
       }
       cargar();
     });
+
     fila.append(enlace, eliminar);
     lista.append(fila);
   }
   caja.append(lista);
 
   if (leccion) {
+    // Formulario para editar la lección seleccionada
+    const formEdit = el("form", "nota-box");
+    formEdit.append(el("strong", "", `Editar datos de la lección ${leccion.numero}`));
+    const editTitulo = campoTexto("Título de la lección", true);
+    editTitulo.maxLength = 150;
+    editTitulo.value = leccion.titulo || "";
+    const editResumen = document.createElement("textarea");
+    editResumen.maxLength = 500;
+    editResumen.placeholder = "Resumen de la lección";
+    editResumen.value = leccion.resumen || "";
+    const editDuracion = campoTexto("Duración (mm:ss)", false);
+    editDuracion.value = leccion.duracion || "08:00";
+    const estadoEdit = el("p", "estado", "");
+    const btnEdit = el("button", "primario", "Guardar cambios de lección");
+    btnEdit.type = "submit";
+    formEdit.append(editTitulo, editResumen, editDuracion, estadoEdit, btnEdit);
+
+    formEdit.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      btnEdit.disabled = true;
+      estadoEdit.textContent = "Guardando...";
+      const resp = await api(`/api/aula/${cursoId}/lecciones/${leccion.id}`, {
+        method: "PUT",
+        body: {
+          titulo: editTitulo.value,
+          resumen: editResumen.value,
+          duracion: editDuracion.value || "08:00"
+        }
+      });
+      btnEdit.disabled = false;
+      estadoEdit.textContent = resp.ok ? resp.data.mensaje : (resp.data.error || "No se pudo actualizar.");
+      if (resp.ok) cargar();
+    });
+    caja.append(formEdit);
+
     const recursos = el("section", "gestion-recursos");
-    recursos.append(el("h3", "", `Recursos de la lección ${leccion.numero}: ${leccion.titulo}`));
-    recursos.append(formularioVideo(leccion), formularioPdf(leccion));
+    recursos.append(el("h3", "", `Materiales de la lección ${leccion.numero}: ${leccion.titulo}`));
+    recursos.append(formularioPdf(leccion), formularioVideo(leccion));
     for (const recurso of leccion.recursos) {
       const fila = el("div", "gestion-leccion");
       fila.append(el("span", "", `${recurso.tipo === "video" ? "Video" : "PDF"} · ${recurso.titulo}`));
@@ -459,37 +731,70 @@ function actividadesDe(soloLeccion) {
 
 function formularioActividad() {
   const form = el("form", "nota-box");
-  form.append(el("strong", "", "Nueva actividad"));
+  form.append(el("strong", "", "Nueva actividad para los alumnos"));
   const titulo = campoTexto("Título de la actividad", true);
   titulo.maxLength = 150;
   const instrucciones = document.createElement("textarea");
   instrucciones.maxLength = 2000;
   instrucciones.required = true;
-  instrucciones.placeholder = "Instrucciones para el alumno";
+  instrucciones.placeholder = "Instrucciones detalladas para el alumno";
+
   const fecha = document.createElement("input");
   fecha.type = "date";
   fecha.className = "campo";
+
+  // Archivo de apoyo opcional para la actividad (rúbrica, plantilla, ejercicios)
+  const labelArchivo = el("label", "aviso", "Archivo adjunto de apoyo (opcional: PDF, DOCX, ZIP, imagen):");
+  const archivoApoyo = document.createElement("input");
+  archivoApoyo.type = "file";
+  archivoApoyo.accept = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt,.zip";
+
   const vincular = el("label", "");
   const check = document.createElement("input");
   check.type = "checkbox";
   check.checked = true;
-  vincular.append(check, document.createTextNode(" Vincular a esta lección"));
+  vincular.append(check, document.createTextNode(` Vincular a la lección actual (${leccionActual()?.titulo || "actual"})`));
+
   const estado = el("p", "estado", "");
   const boton = el("button", "primario", "Publicar actividad");
   boton.type = "submit";
-  form.append(titulo, instrucciones, fecha, vincular, estado, boton);
+  form.append(titulo, instrucciones, fecha, labelArchivo, archivoApoyo, vincular, estado, boton);
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    estado.textContent = "Publicando...";
-    const respuesta = await api(`/api/aula/${cursoId}/actividades`, {
-      method: "POST",
-      body: {
-        titulo: titulo.value,
-        descripcion: instrucciones.value,
-        fecha_entrega: fecha.value || null,
-        leccionId: check.checked ? leccionActual().id : null
+    boton.disabled = true;
+    estado.textContent = "Publicando actividad...";
+
+    let respuesta;
+    const f = archivoApoyo.files[0];
+
+    // Si el tutor adjunta un archivo de apoyo, se envía como FormData; si no, JSON estándar
+    if (f) {
+      if (f.size > 15 * 1024 * 1024) {
+        boton.disabled = false;
+        estado.textContent = "El archivo adjunto supera los 15 MB.";
+        return;
       }
-    });
+      const cuerpo = new FormData();
+      cuerpo.append("titulo", titulo.value);
+      cuerpo.append("descripcion", instrucciones.value);
+      if (fecha.value) cuerpo.append("fecha_entrega", fecha.value);
+      if (check.checked && leccionActual()) cuerpo.append("leccionId", leccionActual().id);
+      cuerpo.append("archivo", f);
+      respuesta = await enviarArchivo(`/api/aula/${cursoId}/actividades`, cuerpo);
+    } else {
+      respuesta = await api(`/api/aula/${cursoId}/actividades`, {
+        method: "POST",
+        body: {
+          titulo: titulo.value,
+          descripcion: instrucciones.value,
+          fecha_entrega: fecha.value || null,
+          leccionId: check.checked && leccionActual() ? leccionActual().id : null
+        }
+      });
+    }
+
+    boton.disabled = false;
     estado.textContent = respuesta.ok ? respuesta.data.mensaje : (respuesta.data.error || "No se publicó.");
     if (respuesta.ok) cargar();
   });
@@ -510,21 +815,44 @@ function tarjetaActividad(actividad) {
   const tarjeta = el("article", "tarjeta");
   tarjeta.append(el("h3", "", actividad.titulo));
   tarjeta.append(el("p", "", actividad.descripcion));
+
   const meta = [actividad.numero ? `Lección ${actividad.numero}` : "Toda la tutoría"];
   if (actividad.fecha_entrega) meta.push(`Entrega: ${actividad.fecha_entrega}`);
+  if (datos.rol === "tutor") meta.push(`${actividad.entregas.length} entrega(s)`);
   tarjeta.append(el("p", "aviso", meta.join(" · ")));
+
+  // Si la actividad tiene archivo guía adjunto por el tutor
+  if (actividad.archivoUrl) {
+    const guia = el("p", "");
+    const enlaceGuia = el("a", "primario", `Descargar material de apoyo (${actividad.archivoNombre || "Archivo"})`);
+    enlaceGuia.href = actividad.archivoUrl;
+    enlaceGuia.target = "_blank";
+    enlaceGuia.rel = "noopener noreferrer";
+    guia.append(enlaceGuia);
+    tarjeta.append(guia);
+  }
 
   if (datos.rol === "tutor") {
     if (!actividad.entregas.length) tarjeta.append(el("p", "aviso", "Nadie ha entregado todavía."));
     for (const entrega of actividad.entregas) {
       const fila = el("p", "");
       fila.append(document.createTextNode(`${entrega.alumno}: ${entrega.nombre} `));
-      const enlace = el("a", "", "Descargar");
+      const enlace = el("a", "", "Descargar entrega");
       enlace.href = `/api/aula/${cursoId}/entregas/${entrega.id}/archivo`;
       fila.append(enlace);
-      if (entrega.comentario) fila.append(document.createTextNode(` — ${entrega.comentario}`));
+      if (entrega.comentario) fila.append(document.createTextNode(` — "${entrega.comentario}"`));
       tarjeta.append(fila);
     }
+    const btnEliminarAct = el("button", "boton-peligro", "Eliminar actividad");
+    btnEliminarAct.type = "button";
+    btnEliminarAct.style.marginTop = "8px";
+    btnEliminarAct.addEventListener("click", async () => {
+      if (!confirm(`¿Eliminar la actividad "${actividad.titulo}" y todas sus entregas?`)) return;
+      const resp = await api(`/api/aula/${cursoId}/actividades/${actividad.id}`, { method: "DELETE" });
+      if (resp.ok) cargar();
+      else alert(resp.data.error || "No se pudo eliminar la actividad.");
+    });
+    tarjeta.append(btnEliminarAct);
     return tarjeta;
   }
 
@@ -557,8 +885,10 @@ function tarjetaActividad(actividad) {
     const cuerpo = new FormData();
     cuerpo.append("archivo", archivo.files[0]);
     cuerpo.append("comentario", comentario.value);
+    boton.disabled = true;
     estado.textContent = "Subiendo...";
     const respuesta = await enviarArchivo(`/api/aula/${cursoId}/actividades/${actividad.id}/entrega`, cuerpo);
+    boton.disabled = false;
     estado.textContent = respuesta.ok ? respuesta.data.mensaje : (respuesta.data.error || "No se envió.");
     if (respuesta.ok) cargar();
   });
@@ -623,6 +953,7 @@ function formularioEvaluacion() {
   form.append(titulo, descripcion, preguntas, agregar, estado, boton);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    boton.disabled = true;
     estado.textContent = "Publicando...";
     const respuesta = await api(`/api/aula/${cursoId}/evaluaciones`, {
       method: "POST",
@@ -633,6 +964,7 @@ function formularioEvaluacion() {
         preguntas: [...preguntas.children].map((nodo) => nodo.datos())
       }
     });
+    boton.disabled = false;
     estado.textContent = respuesta.ok ? respuesta.data.mensaje : (respuesta.data.error || "No se publicó.");
     if (respuesta.ok) cargar();
   });
@@ -855,6 +1187,12 @@ function pintarCentro() {
   const centro = document.getElementById("centro");
   const leccion = leccionActual();
   centro.replaceChildren();
+
+  if (vista === "configuracion" && datos.rol === "tutor") {
+    centro.append(bloqueConfiguracionTutoria());
+    return;
+  }
+
   if (!leccion) {
     centro.append(el("div", "centro-head", ""));
     centro.lastChild.append(el("h1", "", datos.curso.titulo));
@@ -865,9 +1203,10 @@ function pintarCentro() {
     }
     return;
   }
+
   const cabeza = el("div", "centro-head");
   const titulo = vista === "foro" ? "Foro de la tutoría"
-    : vista === "recursos" ? "Recursos"
+    : vista === "recursos" ? "Recursos y archivos"
     : vista === "actividades" ? "Actividades"
     : vista === "evaluaciones" ? "Evaluaciones"
     : vista === "calificaciones" ? "Calificaciones"
@@ -971,10 +1310,21 @@ function pintarChat() {
   if (chatTab === "archivos") {
     const lista = el("div", "mensajes");
     for (const leccion of datos.lecciones) {
-      for (const recurso of leccion.recursos.filter((r) => r.tipo === "pdf" || r.tipo === "ejercicio")) {
-        lista.append(el("div", "persona", `${leccion.numero}. ${recurso.titulo}`));
+      for (const recurso of leccion.recursos.filter((r) => r.archivoUrl || r.tipo === "pdf" || r.tipo === "ejercicio")) {
+        const fila = el("div", "persona");
+        if (recurso.archivoUrl) {
+          const a = el("a", "", `📄 ${leccion.numero}. ${recurso.titulo}`);
+          a.href = recurso.archivoUrl;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          fila.append(a);
+        } else {
+          fila.textContent = `${leccion.numero}. ${recurso.titulo} (sin archivo adjunto)`;
+        }
+        lista.append(fila);
       }
     }
+    if (!lista.children.length) lista.append(el("p", "aviso", "Aún no hay archivos subidos en este curso."));
     chat.append(lista);
     return;
   }
