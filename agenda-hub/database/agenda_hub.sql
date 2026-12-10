@@ -210,8 +210,8 @@ INSERT IGNORE INTO `materias` (`clave`, `nombre`, `creditos`, `semestre_sugerido
 ('SCB1001', 'Administración de Bases de Datos', 5, 6),
 ('SCD1004', 'Conmutación y Enrutamiento en Redes de Datos', 5, 7) ;
 
---mas materias agregadas a la base de datos para pruebas
-INSERT IGNORE INTO 'materias' ('clave', 'nombre', 'creditos', 'semestre_sugerido') VALUES
+-- mas materias agregadas a la base de datos para pruebas
+INSERT IGNORE INTO `materias` (`clave`, `nombre`, `creditos`, `semestre_sugerido`) VALUES
 ('AEF1052', 'Probabilidad y Estadistica', 5, 3),
 ('AEC1061', 'Sistemas Operativos', 4, 5),
 ('SCA1026', 'Taller de Sistemas Operativos', 4, 6),
