@@ -1,8 +1,7 @@
 // Navegación del administrador: si la sesión es de un admin, TODAS las páginas
 // muestran las mismas pestañas para poder regresar siempre al panel.
 (async function navegacionAdmin() {
-  const { ok, data } = await api("/api/auth/me");
-  const usuario = ok && data.usuario;
+  const { usuario } = await obtenerSesion();
   if (!usuario || usuario.rol !== "admin") return;
 
   const pagina = location.pathname.split("/").pop() || "index.html";

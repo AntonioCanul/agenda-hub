@@ -52,9 +52,8 @@ async function actualizarCuentas() {
 }
 
 async function iniciarCuentas() {
-  const respuesta = await api("/api/auth/me");
-  const usuario = respuesta.data && respuesta.data.usuario;
-  if (!respuesta.ok || !usuario) {
+  const { usuario } = await obtenerSesion();
+  if (!usuario) {
     location.href = "login.html?next=cuentas.html";
     return;
   }
@@ -62,7 +61,7 @@ async function iniciarCuentas() {
     location.href = "mis-cursos.html";
     return;
   }
-  document.getElementById("quien").textContent = `${usuario.nombre[0]}${usuario.apellido[0]}`.toUpperCase();
+  document.getElementById("quien").textContent = iniciales(usuario);
   panelCuentas.hidden = false;
   await actualizarCuentas();
   setInterval(actualizarCuentas, 15000);

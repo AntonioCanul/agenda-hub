@@ -1,19 +1,11 @@
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
 (async function cargar() {
-  const sesion = await api("/api/auth/me");
-  if (!sesion.ok || !sesion.data.usuario) {
+  const { usuario } = await obtenerSesion();
+  if (!usuario) {
     location.href = "login.html?next=mis-cursos.html";
     return;
   }
   const quien = document.getElementById("quien");
-  const usuario = sesion.data.usuario;
-  quien.textContent = (usuario.nombre[0] + usuario.apellido[0]).toUpperCase();
+  quien.textContent = iniciales(usuario);
   quien.href = "perfil.html";
 
   const estado = document.getElementById("estado");

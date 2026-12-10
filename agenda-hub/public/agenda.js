@@ -1,10 +1,3 @@
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
 // ---------- Fechas (las fechas llegan como "YYYY-MM-DD") ----------
 function aFecha(texto) {
   const [a, m, d] = String(texto).slice(0, 10).split("-").map(Number);
@@ -136,14 +129,13 @@ async function cargarAgenda() {
 }
 
 (async function iniciar() {
-  const sesion = await api("/api/auth/me");
-  if (!sesion.ok || !sesion.data.usuario) {
+  const { usuario } = await obtenerSesion();
+  if (!usuario) {
     location.href = "login.html?next=agenda.html";
     return;
   }
-  const usuario = sesion.data.usuario;
   const quien = document.getElementById("quien");
-  quien.textContent = (usuario.nombre[0] + usuario.apellido[0]).toUpperCase();
+  quien.textContent = iniciales(usuario);
   quien.href = "perfil.html";
   await cargarAgenda();
 })();

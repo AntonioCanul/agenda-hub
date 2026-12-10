@@ -1,8 +1,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
     // 1. Cargar datos del usuario usando la Cookie de sesión
     try {
-        const response = await fetch('/api/auth/me');
-        const data = await response.json();
+        const data = await obtenerSesion();
 
         // Si el backend responde que no hay usuario (cookie inválida o expirada), redirigimos
         if (!data.usuario) {

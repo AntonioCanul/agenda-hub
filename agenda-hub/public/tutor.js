@@ -1,10 +1,3 @@
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
 const MODALIDAD = { presencial: "Presencial", online: "En línea", hibrida: "Híbrida" };
 const raiz = document.getElementById("perfil");
 const id = new URLSearchParams(location.search).get("id");

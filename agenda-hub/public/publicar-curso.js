@@ -1,15 +1,8 @@
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
 const mensaje = document.getElementById("mensaje");
 
 (async function inicio() {
-  const sesion = await api("/api/auth/me");
-  if (!sesion.ok || !sesion.data.usuario) {
+  const { usuario } = await obtenerSesion();
+  if (!usuario) {
     location.href = "login.html";
     return;
   }

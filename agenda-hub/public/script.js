@@ -5,14 +5,6 @@ const searchMessage = document.getElementById("searchMessage");
 const resultsSection = document.getElementById("resultados");
 const resultsList = document.getElementById("resultsList");
 
-// Crea un elemento de texto de forma segura (textContent, nunca innerHTML)
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
 function tarjetaTutor(t) {
   const tarjeta = el("article", "tutor-card");
 
@@ -86,27 +78,5 @@ searchForm.addEventListener("submit", async (event) => {
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
-// Si hay sesión iniciada, el encabezado muestra tu nombre y "Cerrar sesión"
-(async function mostrarSesion() {
-  const { ok, data } = await api("/api/auth/me");
-  if (!ok || !data.usuario) return;
-
-  // 1. Buscamos por el ID que acabamos de agregar
-  const perfil = document.getElementById("link-perfil"); 
-  const cuenta = document.querySelector(".create-account");
-  
-  if (perfil) {
-    perfil.textContent = `Hola, ${data.usuario.nombre}`;
-    // ELIMINAMOS perfil.removeAttribute("href"); para que puedas ir a tu perfil
-  }
-  
-  if (cuenta) {
-    cuenta.textContent = "Cerrar sesión";
-    cuenta.href = "#";
-    cuenta.addEventListener("click", async (e) => {
-      e.preventDefault();
-      await api("/api/auth/logout", { method: "POST" });
-      window.location.reload();
-    });
-  }
-})();
+// Si hay sesión iniciada, el encabezado muestra tu nombre y "Cerrar sesión" (sesion.js)
+mostrarSesion();

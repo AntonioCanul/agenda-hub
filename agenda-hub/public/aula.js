@@ -1,10 +1,4 @@
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
+(function () {
 const params = new URLSearchParams(location.search);
 const cursoId = params.get("curso");
 let vista = "contenido";
@@ -1036,10 +1030,8 @@ async function cargar() {
 
 window.addEventListener("popstate", cargar);
 cargar();
-api("/api/auth/me").then(({ ok, data }) => {
-  if (ok && data.usuario) {
-    const quien = document.getElementById("quien");
-    quien.textContent = (data.usuario.nombre[0] + data.usuario.apellido[0]).toUpperCase();
-  }
+obtenerSesion().then(({ usuario }) => {
+  if (usuario) document.getElementById("quien").textContent = iniciales(usuario);
 });
 setInterval(() => { if (chatTab === "chat") cargarMensajes(); }, 5000);
+})();

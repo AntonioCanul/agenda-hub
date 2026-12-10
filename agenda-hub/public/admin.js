@@ -1,10 +1,3 @@
-function el(etiqueta, clase, contenido) {
-  const nodo = document.createElement(etiqueta);
-  if (clase) nodo.className = clase;
-  if (contenido !== undefined) nodo.textContent = contenido;
-  return nodo;
-}
-
 const contenedor = document.getElementById("solicitudes");
 const estado = document.getElementById("estado");
 
@@ -83,9 +76,8 @@ async function cargarSolicitudes() {
 }
 
 async function iniciar() {
-  const respuesta = await api("/api/auth/me");
-  const usuario = respuesta.data && respuesta.data.usuario;
-  if (!respuesta.ok || !usuario) {
+  const { usuario } = await obtenerSesion();
+  if (!usuario) {
     location.href = "login.html?next=admin.html";
     return;
   }
@@ -93,7 +85,7 @@ async function iniciar() {
     location.href = "mis-cursos.html";
     return;
   }
-  document.getElementById("quien").textContent = `${usuario.nombre[0]}${usuario.apellido[0]}`.toUpperCase();
+  document.getElementById("quien").textContent = iniciales(usuario);
   await cargarSolicitudes();
 }
 

@@ -3,9 +3,9 @@ async function mostrarSesion() {
   const perfil = document.getElementById("link-perfil");
   const cuenta = document.querySelector(".create-account");
   if (!perfil && !cuenta) return;
-  const { ok, data } = await api("/api/auth/me");
-  if (!ok || !data.usuario) return;
-  if (perfil) perfil.textContent = `Hola, ${data.usuario.nombre}`;
+  const { usuario } = await obtenerSesion();
+  if (!usuario) return;
+  if (perfil) perfil.textContent = `Hola, ${usuario.nombre}`;
   if (cuenta) {
     cuenta.textContent = "Cerrar sesión";
     cuenta.href = "#";
@@ -15,5 +15,5 @@ async function mostrarSesion() {
       window.location.reload();
     });
   }
-  return data.usuario;
+  return usuario;
 }
