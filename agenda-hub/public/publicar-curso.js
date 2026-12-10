@@ -2,11 +2,20 @@ const mensaje = document.getElementById("mensaje");
 const editarId = new URLSearchParams(location.search).get("editar");
 
 (async function inicio() {
-  const { usuario } = await obtenerSesion();
-  if (!usuario) {
-    location.href = "login.html";
-    return;
-  }
+  // Al inicio de public/publicar-curso.js, al verificar la sesión:
+const me = await api("/api/auth/me");
+const usuario = me.ok ? me.data.usuario : null;
+
+if (!usuario) {
+  location.href = "login.html";
+  return;
+}
+
+if (usuario.rol !== "tutor" && usuario.rol !== "admin" && !usuario.es_tutor) {
+  alert("Activa primero tu perfil de tutor en tu configuración para publicar tutorías.");
+  location.href = "perfil.html";
+  return;
+}
 
   const { ok, data } = await api("/api/cursos/filtros");
   if (ok) {
