@@ -1,9 +1,11 @@
 const routerSeguro = require("../middleware/routerSeguro");
+const bcrypt = require("bcryptjs");
 const pool = require("../db");
-const { requiereLogin, requiereAdmin } = require("../middleware/auth");
+const { requiereAdmin, leerSesion, crearSesion } = require("../middleware/auth");
 
 const router = routerSeguro();
 const texto = (valor) => (typeof valor === "string" ? valor.trim() : "");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Los ENUM de la base de datos no llevan acentos ('Miercoles', 'Sabado')
 const DIAS = ["Domingo", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado"];
@@ -11,9 +13,8 @@ const DIAS = ["Domingo", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "S
 // Escapa % y _ para que se busquen como texto normal dentro de un LIKE
 const escaparLike = (s) => s.replace(/[\\%_]/g, "\\$&");
 
-// POST /api/tutores/solicitud  (requiere sesión)
-// Guarda la solicitud para ser tutor en la tabla tutores_perfiles con estado 'pendiente'.
-router.post("/solicitud", requiereLogin, async (req, res) => {
+// POST /api/tutores/solicitud (con sesión activa o registrando cuenta nueva en un solo paso)
+router.post("/solicitud", async (req, res) => {
   const especialidad = texto(req.body.especialidad);
   const departamento = texto(req.body.departamento) || null;
   const numEmpleado = texto(req.body.num_empleado_cedula) || null;
@@ -26,92 +27,88 @@ router.post("/solicitud", requiereLogin, async (req, res) => {
       (biografia && biografia.length > 3000))
     return res.status(400).json({ error: "Algún campo supera la longitud permitida." });
 
-  const [existente] = await pool.execute(
-    "SELECT estado_solicitud FROM tutores_perfiles WHERE id_usuario = ?",
-    [req.usuario.id]
-  );
+  const sesion = leerSesion(req);
 
-  if (existente.length) {
-    const estado = existente[0].estado_solicitud;
-    if (estado === "pendiente") return res.status(409).json({ error: "Ya tienes una solicitud en revisión." });
-    if (estado === "aprobado") return res.status(409).json({ error: "Tu solicitud ya fue aprobada." });
-    // Si fue rechazada, permite volver a enviarla con datos actualizados
-    await pool.execute(
-      `UPDATE tutores_perfiles
-          SET especialidad = ?, departamento = ?, num_empleado_cedula = ?, cubiculo_ubicacion = ?,
-              biografia = ?, estado_solicitud = 'pendiente', fecha_solicitud = NOW()
-        WHERE id_usuario = ?`,
-      [especialidad, departamento, numEmpleado, cubiculo, biografia, req.usuario.id]
+  // CASO A: Usuario ya tiene sesión iniciada
+  if (sesion) {
+    const [existente] = await pool.execute(
+      "SELECT estado_solicitud FROM tutores_perfiles WHERE id_usuario = ?",
+      [sesion.id]
     );
-    return res.json({ mensaje: "Tu solicitud fue enviada de nuevo y está en revisión." });
+
+    if (existente.length) {
+      const estado = existente[0].estado_solicitud;
+      if (estado === "pendiente") return res.status(409).json({ error: "Ya tienes una solicitud en revisión." });
+      if (estado === "aprobado") return res.status(409).json({ error: "Tu solicitud ya fue aprobada." });
+
+      await pool.execute(
+        `UPDATE tutores_perfiles
+            SET especialidad = ?, departamento = ?, num_empleado_cedula = ?, cubiculo_ubicacion = ?,
+                biografia = ?, estado_solicitud = 'pendiente', fecha_solicitud = NOW()
+          WHERE id_usuario = ?`,
+        [especialidad, departamento, numEmpleado, cubiculo, biografia, sesion.id]
+      );
+      return res.json({ mensaje: "Tu solicitud fue enviada de nuevo y está en revisión." });
+    }
+
+    await pool.execute(
+      `INSERT INTO tutores_perfiles
+         (id_usuario, num_empleado_cedula, especialidad, cubiculo_ubicacion, departamento, biografia)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [sesion.id, numEmpleado, especialidad, cubiculo, departamento, biografia]
+    );
+    return res.status(201).json({ mensaje: "Solicitud enviada. Un administrador la revisará pronto." });
   }
 
-  await pool.execute(
-    `INSERT INTO tutores_perfiles
-       (id_usuario, num_empleado_cedula, especialidad, cubiculo_ubicacion, departamento, biografia)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [req.usuario.id, numEmpleado, especialidad, cubiculo, departamento, biografia]
-  );
-  res.status(201).json({ mensaje: "Solicitud enviada. Un administrador la revisará pronto." });
-});
+  // CASO B: Visitante nuevo sin cuenta -> valida datos de registro y crea todo junto
+  const nombre = texto(req.body.nombre);
+  const apellido = texto(req.body.apellido);
+  const email = texto(req.body.email).toLowerCase();
+  const password = typeof req.body.password === "string" ? req.body.password : "";
 
-// GET /api/tutores/solicitudes (solo administrador)
-router.get("/solicitudes", requiereAdmin, async (req, res) => {
-  const [solicitudes] = await pool.execute(
-    `SELECT tp.id_usuario AS id, tp.especialidad, tp.departamento, tp.num_empleado_cedula,
-            tp.cubiculo_ubicacion, tp.biografia, tp.fecha_solicitud,
-            u.nombre, u.apellido, u.email
-       FROM tutores_perfiles tp
-       JOIN usuarios u ON u.id_usuario = tp.id_usuario
-      WHERE tp.estado_solicitud = 'pendiente' AND u.estado = 'activo'
-      ORDER BY tp.fecha_solicitud, tp.id_usuario`
-  );
-  res.json({ solicitudes });
-});
+  if (!nombre || !apellido || !email || !password)
+    return res.status(400).json({ error: "Completa tus datos de cuenta (nombre, apellido, correo y contraseña)." });
+  if (nombre.length > 100 || apellido.length > 100 || email.length > 150)
+    return res.status(400).json({ error: "Algún dato de cuenta es demasiado largo." });
+  if (!EMAIL_RE.test(email))
+    return res.status(400).json({ error: "El correo electrónico no es válido." });
+  if (password.length < 8 || password.length > 72)
+    return res.status(400).json({ error: "La contraseña debe tener entre 8 y 72 caracteres." });
 
-// PATCH /api/tutores/solicitudes/:id (solo administrador)
-router.patch("/solicitudes/:id", requiereAdmin, async (req, res) => {
-  const id = Number(req.params.id);
-  const accion = texto(req.body.accion);
-  if (!Number.isInteger(id) || id < 1)
-    return res.status(400).json({ error: "La solicitud no es válida." });
-  if (!["aprobar", "rechazar"].includes(accion))
-    return res.status(400).json({ error: "Elige aprobar o rechazar la solicitud." });
+  const [correoExiste] = await pool.execute("SELECT id_usuario FROM usuarios WHERE email = ?", [email]);
+  if (correoExiste.length)
+    return res.status(409).json({ error: "Ya existe una cuenta con ese correo. Inicia sesión primero para enviar tu solicitud." });
 
+  const hash = await bcrypt.hash(password, 10);
   const conn = await pool.getConnection();
+  let nuevoId;
+
   try {
     await conn.beginTransaction();
-    const [solicitudes] = await conn.execute(
-      `SELECT estado_solicitud FROM tutores_perfiles
-        WHERE id_usuario = ? FOR UPDATE`,
-      [id]
+    const [resUsuario] = await conn.execute(
+      "INSERT INTO usuarios (nombre, apellido, email, password_hash) VALUES (?, ?, ?, ?)",
+      [nombre, apellido, email, hash]
     );
-    if (!solicitudes.length) {
-      await conn.rollback();
-      return res.status(404).json({ error: "No encontramos esa solicitud." });
-    }
-    if (solicitudes[0].estado_solicitud !== "pendiente") {
-      await conn.rollback();
-      return res.status(409).json({ error: "La solicitud ya fue revisada." });
-    }
+    nuevoId = resUsuario.insertId;
 
-    const aprobado = accion === "aprobar";
     await conn.execute(
-      "UPDATE tutores_perfiles SET estado_solicitud = ? WHERE id_usuario = ?",
-      [aprobado ? "aprobado" : "rechazado", id]
-    );
-    await conn.execute(
-      "UPDATE usuarios SET rol = IF(rol = 'admin', 'admin', ?) WHERE id_usuario = ?",
-      [aprobado ? "tutor" : "estudiante", id]
+      `INSERT INTO tutores_perfiles
+         (id_usuario, num_empleado_cedula, especialidad, cubiculo_ubicacion, departamento, biografia)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [nuevoId, numEmpleado, especialidad, cubiculo, departamento, biografia]
     );
     await conn.commit();
-    res.json({ mensaje: aprobado ? "Solicitud aprobada. La cuenta ya tiene rol de tutor." : "Solicitud rechazada." });
   } catch (error) {
     await conn.rollback();
     throw error;
   } finally {
     conn.release();
   }
+
+  crearSesion(res, { id_usuario: nuevoId, rol: "estudiante" });
+  return res.status(201).json({
+    mensaje: "Cuenta creada y solicitud enviada. Un administrador la revisará pronto."
+  });
 });
 
 // GET /api/tutores?q=texto&fecha=YYYY-MM-DD
