@@ -111,6 +111,65 @@ router.post("/solicitud", async (req, res) => {
   });
 });
 
+// GET /api/tutores/solicitudes (solo administrador)
+router.get("/solicitudes", requiereAdmin, async (req, res) => {
+  const [solicitudes] = await pool.execute(
+    `SELECT tp.id_usuario AS id, tp.especialidad, tp.departamento, tp.num_empleado_cedula,
+            tp.cubiculo_ubicacion, tp.biografia, tp.fecha_solicitud,
+            u.nombre, u.apellido, u.email
+       FROM tutores_perfiles tp
+       JOIN usuarios u ON u.id_usuario = tp.id_usuario
+      WHERE tp.estado_solicitud = 'pendiente' AND u.estado = 'activo'
+      ORDER BY tp.fecha_solicitud, tp.id_usuario`
+  );
+  res.json({ solicitudes });
+});
+
+// PATCH /api/tutores/solicitudes/:id (solo administrador)
+router.patch("/solicitudes/:id", requiereAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  const accion = texto(req.body.accion);
+  if (!Number.isInteger(id) || id < 1)
+    return res.status(400).json({ error: "La solicitud no es válida." });
+  if (!["aprobar", "rechazar"].includes(accion))
+    return res.status(400).json({ error: "Elige aprobar o rechazar la solicitud." });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [solicitudes] = await conn.execute(
+      `SELECT estado_solicitud FROM tutores_perfiles
+        WHERE id_usuario = ? FOR UPDATE`,
+      [id]
+    );
+    if (!solicitudes.length) {
+      await conn.rollback();
+      return res.status(404).json({ error: "No encontramos esa solicitud." });
+    }
+    if (solicitudes[0].estado_solicitud !== "pendiente") {
+      await conn.rollback();
+      return res.status(409).json({ error: "La solicitud ya fue revisada." });
+    }
+
+    const aprobado = accion === "aprobar";
+    await conn.execute(
+      "UPDATE tutores_perfiles SET estado_solicitud = ? WHERE id_usuario = ?",
+      [aprobado ? "aprobado" : "rechazado", id]
+    );
+    await conn.execute(
+      "UPDATE usuarios SET rol = IF(rol = 'admin', 'admin', ?) WHERE id_usuario = ?",
+      [aprobado ? "tutor" : "estudiante", id]
+    );
+    await conn.commit();
+    res.json({ mensaje: aprobado ? "Solicitud aprobada. La cuenta ya tiene rol de tutor." : "Solicitud rechazada." });
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+});
+
 // GET /api/tutores?q=texto&fecha=YYYY-MM-DD
 // Lista tutores aprobados. Filtra por nombre, especialidad, materia o servicio, y por disponibilidad en una fecha.
 router.get("/", async (req, res) => {
