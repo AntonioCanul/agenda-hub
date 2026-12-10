@@ -246,3 +246,5 @@
     background-color: #2c5282;
 }
 .promo-card[hidden] { display: none; }
+
+.sidebar-menu li[hidden] { display: none; }
