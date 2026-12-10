@@ -34,7 +34,7 @@ async function actualizarCuentas() {
       ? usuario.estado_solicitud.charAt(0).toUpperCase() + usuario.estado_solicitud.slice(1)
       : "—";
     const rol = usuario.rol === "admin" ? "Administrador"
-      : usuario.rol === "tutor" ? "Maestro"
+      : usuario.rol === "tutor" ? "Tutor"
       : "Alumno";
     fila.append(
       celda(`${usuario.nombre} ${usuario.apellido}`),

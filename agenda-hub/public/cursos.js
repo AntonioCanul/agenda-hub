@@ -13,9 +13,9 @@ function tarjetaCurso(curso) {
   tarjeta.append(el("p", "", `${curso.tutor.nombre} ${curso.tutor.apellido} · ${curso.tutor.especialidad}`));
   const lugares = el("p", "", `${curso.cupo.inscritos} de ${curso.cupo.maximo} alumnos`);
   tarjeta.append(lugares);
-  const ver = el("a", "ver", "Ver curso");
+  const ver = el("a", "ver", "Ver tutoría");
   ver.href = `curso.html?id=${curso.id}`;
-  const entrar = el("a", "ver", "Entrar a la clase");
+  const entrar = el("a", "ver", "Entrar al aula");
   entrar.href = `aula.html?curso=${curso.id}&leccion=1`;
   tarjeta.append(ver, entrar);
   return tarjeta;
@@ -48,7 +48,7 @@ async function cargar() {
   if (document.getElementById("destacados").checked) params.set("destacados", "1");
   if (document.getElementById("conCupo").checked) params.set("con_cupo", "1");
 
-  estado.textContent = "Cargando cursos...";
+  estado.textContent = "Cargando tutorías...";
   const { ok, data } = await api(`/api/cursos?${params}`);
   lista.replaceChildren();
   destacadosLista.replaceChildren();
@@ -59,8 +59,8 @@ async function cargar() {
   const cursos = data.cursos || [];
   const destacados = cursos.filter((c) => c.destacado);
   estado.textContent = cursos.length
-    ? `${cursos.length} ${cursos.length === 1 ? "curso" : "cursos"}.`
-    : "No hay cursos con esos filtros.";
+    ? `${cursos.length} ${cursos.length === 1 ? "tutoría" : "tutorías"}.`
+    : "No hay tutorías con esos filtros.";
   if (!destacados.length) destacadosLista.append(el("p", "aviso", "Ningún tutor destacado coincide con el filtro."));
   for (const curso of destacados) destacadosLista.append(tarjetaCurso(curso));
   if (!cursos.length) lista.append(el("p", "aviso", "Prueba otra materia o quita un filtro."));

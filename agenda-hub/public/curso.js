@@ -39,10 +39,10 @@ async function cargarMensajes() {
 
 function panelChat(curso) {
   const panel = el("section", "panel chat");
-  panel.append(el("h2", "", "Chat del curso"));
-  panel.append(el("p", "meta", "Solo lo ven el tutor y quienes están inscritos."));
+  panel.append(el("h2", "", "Chat de la tutoría"));
+  panel.append(el("p", "meta", "Solo lo ven el tutor y quienes tienen reserva."));
   if (!curso.puede_chatear) {
-    panel.append(el("p", "aviso", "Inscríbete para leer y escribir en el chat."));
+    panel.append(el("p", "aviso", "Reserva tu lugar para leer y escribir en el chat."));
     return panel;
   }
   panel.append(el("div", "mensajes", ""));
@@ -76,12 +76,12 @@ function panelChat(curso) {
 async function cargar() {
   if (temporizador) clearInterval(temporizador);
   if (!id) {
-    detalle.replaceChildren(el("p", "aviso", "Falta el identificador del curso."));
+    detalle.replaceChildren(el("p", "aviso", "Falta el identificador de la tutoría."));
     return;
   }
   const { ok, data } = await api(`/api/cursos/${id}`);
   if (!ok) {
-    detalle.replaceChildren(el("p", "aviso", data.error || "No se pudo abrir el curso."));
+    detalle.replaceChildren(el("p", "aviso", data.error || "No se pudo abrir la tutoría."));
     return;
   }
   const curso = data.curso;
@@ -105,11 +105,11 @@ async function cargar() {
 
   const nota = el("p", "estado", "");
   const acciones = el("div", "acciones");
-  const entrar = el("a", "ver", "Entrar a la clase");
+  const entrar = el("a", "ver", "Entrar al aula");
   entrar.href = `aula.html?curso=${id}&leccion=1`;
   acciones.append(entrar);
   if (!curso.es_mio) {
-    const boton = el("button", curso.inscrito ? "secundario" : "", curso.inscrito ? "Cancelar inscripción" : "Inscribirme");
+    const boton = el("button", curso.inscrito ? "secundario" : "", curso.inscrito ? "Cancelar reserva" : "Reservar tutoría");
     boton.addEventListener("click", async () => {
       nota.textContent = "Guardando...";
       const respuesta = curso.inscrito
@@ -129,7 +129,7 @@ async function cargar() {
   tutor.append(el("span", "tutor-avatar", (curso.tutor.nombre[0] + curso.tutor.apellido[0]).toUpperCase()));
   const textos = el("div");
   textos.append(el("strong", "", `${curso.tutor.nombre} ${curso.tutor.apellido}`));
-  textos.append(el("span", "meta", "Ver perfil de quien publica el curso"));
+  textos.append(el("span", "meta", "Ver perfil de quien publica la tutoría"));
   tutor.append(textos);
   info.append(tutor);
 

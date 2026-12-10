@@ -53,7 +53,7 @@ function filaAgenda(evento) {
   const texto = el("div");
   texto.append(
     el("h2", "", evento.titulo),
-    el("p", "", `${evento.tipo === "actividad" ? "Actividad" : "Curso"} · ${evento.curso}`)
+    el("p", "", `${evento.tipo === "actividad" ? "Actividad" : "Tutoría"} · ${evento.curso}`)
   );
 
   const acciones = el("div", "acciones-curso");
@@ -92,7 +92,7 @@ async function cargarAgenda() {
 
   const eventos = data.eventos || [];
   if (!eventos.length) {
-    estado.textContent = "Todavía no hay fechas en tu agenda. Aquí aparecerán el inicio de tus cursos y las entregas de tus actividades.";
+    estado.textContent = "Todavía no hay fechas en tu agenda. Aquí aparecerán el inicio de tus tutorías y las entregas de tus actividades.";
     return;
   }
 

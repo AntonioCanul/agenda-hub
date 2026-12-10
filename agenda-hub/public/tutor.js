@@ -9,7 +9,7 @@ function tarjeta(curso) {
   if (curso.materia) badges.append(el("span", "badge", curso.materia));
   badges.append(el("span", "badge", `${curso.cupo.inscritos}/${curso.cupo.maximo} alumnos`));
   card.append(badges, el("h3", "", curso.titulo));
-  const ver = el("a", "ver", "Ver curso");
+  const ver = el("a", "ver", "Ver tutoría");
   ver.href = `curso.html?id=${curso.id}`;
   card.append(ver);
   return card;
@@ -42,9 +42,9 @@ function tarjeta(curso) {
   cabecera.append(el("p", "tutor-rating", valoracion));
   if (t.biografia) cabecera.append(el("p", "", t.biografia));
 
-  const titulo = el("h2", "seccion-titulo", "Cursos que publica");
+  const titulo = el("h2", "seccion-titulo", "Tutorías que publica");
   const grid = el("div", "curso-grid");
-  if (!t.cursos.length) grid.append(el("p", "aviso", "Todavía no tiene cursos publicados."));
+  if (!t.cursos.length) grid.append(el("p", "aviso", "Todavía no tiene tutorías publicadas."));
   for (const curso of t.cursos) grid.append(tarjeta(curso));
   raiz.replaceChildren(cabecera, titulo, grid);
 })();

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Publicar curso | Agenda-hub</title>
+  <title>Publicar tutoría | Agenda-hub</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="cuentas.css">
   <link rel="stylesheet" href="cursos.css">
@@ -15,14 +15,14 @@
   </header>
   <main class="form-page">
     <span class="eyebrow">TUTOR</span>
-    <h1>Publicar un curso</h1>
-    <p class="meta">El curso aparece en el catálogo. Tú defines el límite de alumnos.</p>
+    <h1>Publicar una tutoría</h1>
+    <p class="meta">La tutoría aparece en el catálogo. Tú defines los lugares disponibles.</p>
     <form id="formCurso" class="account-form" style="margin-top:22px">
-      <label>Título
+      <label>Nombre de la tutoría
         <input name="titulo" maxlength="150" required placeholder="Ej. Cálculo diferencial en grupo">
       </label>
-      <label>Descripción
-        <textarea name="descripcion" maxlength="4000" rows="5" placeholder="Qué van a ver y cómo trabajas"></textarea>
+      <label>Descripción de la tutoría
+        <textarea name="descripcion" maxlength="4000" rows="5" placeholder="Qué temas se abordarán y cómo trabajas"></textarea>
       </label>
       <div class="form-grid">
         <label>Materia
@@ -35,15 +35,15 @@
             <option value="hibrida">Híbrida</option>
           </select>
         </label>
-        <label>Límite de alumnos
+        <label>Lugares disponibles
           <input name="cupo_maximo" type="number" min="1" max="200" value="20" required>
         </label>
-        <label>Fecha de inicio
+        <label>Fecha de inicio de la tutoría
           <input name="fecha_inicio" type="date">
         </label>
       </div>
       <p class="form-message" id="mensaje" role="status"></p>
-      <button class="primary-button" type="submit">Publicar en el catálogo</button>
+      <button class="primary-button" type="submit">Publicar tutoría</button>
     </form>
   </main>
   <script src="api.js"></script>

@@ -73,7 +73,7 @@ function pintarMenu() {
   cabecera.append(el("strong", "", datos.curso.titulo));
   lado.append(cabecera);
   const etiqueta = el("div", "progreso-etiqueta");
-  etiqueta.append(el("span", "", "Progreso del curso"), el("span", "", `${datos.progreso}%`));
+  etiqueta.append(el("span", "", "Progreso de la tutoría"), el("span", "", `${datos.progreso}%`));
   const barra = el("div", "barra");
   const relleno = document.createElement("span");
   relleno.style.width = `${datos.progreso}%`;
@@ -82,9 +82,9 @@ function pintarMenu() {
 
   const menu = el("nav", "menu");
   const opciones = [
-    ["contenido", "Contenido del curso"],
-    ["foro", "Foro del curso"],
-    ["chat", "Chat del curso"],
+    ["contenido", "Contenido de la tutoría"],
+    ["foro", "Foro de la tutoría"],
+    ["chat", "Chat de la tutoría"],
     ["recursos", "Recursos"],
     ["actividades", "Actividades"],
     ["evaluaciones", "Evaluaciones"],
@@ -219,7 +219,7 @@ function vistaContenido(leccion) {
       caja.append(fila);
     });
     if (!leccion.completada) {
-      const completar = el("button", "primario", "Marcar clase como completada");
+      const completar = el("button", "primario", "Marcar sesión como completada");
       completar.type = "button";
       completar.style.marginTop = "8px";
       completar.addEventListener("click", async () => {
@@ -270,11 +270,11 @@ function bloqueNotas(leccion) {
   const area = document.createElement("textarea");
   area.maxLength = 2000;
   area.value = datos.nota || "";
-  area.placeholder = "Escribe tus apuntes de esta clase";
+  area.placeholder = "Escribe tus apuntes de esta sesión";
   const estado = el("p", "estado", "");
   const boton = el("button", "primario", "Guardar nota");
   boton.type = "submit";
-  caja.append(el("strong", "", "Notas de la clase"), area, estado, boton);
+  caja.append(el("strong", "", "Notas de la sesión"), area, estado, boton);
   caja.addEventListener("submit", async (event) => {
     event.preventDefault();
     estado.textContent = "Guardando...";
@@ -395,7 +395,7 @@ function bloqueGestionLecciones(leccion) {
   caja.append(formularioLeccion());
 
   if (!datos.lecciones.length) {
-    caja.append(el("p", "aviso", "Este curso todavía no tiene lecciones. Crea la primera para empezar a preparar el aula."));
+    caja.append(el("p", "aviso", "Esta tutoría todavía no tiene lecciones. Crea la primera para empezar a preparar el aula."));
     return caja;
   }
 
@@ -411,7 +411,7 @@ function bloqueGestionLecciones(leccion) {
     const eliminar = el("button", "boton-peligro", "Eliminar");
     eliminar.type = "button";
     eliminar.addEventListener("click", async () => {
-      if (!confirm(`¿Eliminar la lección "${item.titulo}"? Sus actividades y evaluaciones quedarán desvinculadas del curso.`)) return;
+      if (!confirm(`¿Eliminar la lección "${item.titulo}"? Sus actividades y evaluaciones quedarán desvinculadas de la tutoría.`)) return;
       const respuesta = await api(`/api/aula/${cursoId}/lecciones/${item.id}`, { method: "DELETE" });
       if (!respuesta.ok) {
         alert(respuesta.data.error || "No se pudo eliminar la lección.");
@@ -473,7 +473,7 @@ function formularioActividad() {
   const check = document.createElement("input");
   check.type = "checkbox";
   check.checked = true;
-  vincular.append(check, document.createTextNode(" Vincular a esta clase"));
+  vincular.append(check, document.createTextNode(" Vincular a esta lección"));
   const estado = el("p", "estado", "");
   const boton = el("button", "primario", "Publicar actividad");
   boton.type = "submit";
@@ -510,7 +510,7 @@ function tarjetaActividad(actividad) {
   const tarjeta = el("article", "tarjeta");
   tarjeta.append(el("h3", "", actividad.titulo));
   tarjeta.append(el("p", "", actividad.descripcion));
-  const meta = [actividad.numero ? `Lección ${actividad.numero}` : "Todo el curso"];
+  const meta = [actividad.numero ? `Lección ${actividad.numero}` : "Toda la tutoría"];
   if (actividad.fecha_entrega) meta.push(`Entrega: ${actividad.fecha_entrega}`);
   tarjeta.append(el("p", "aviso", meta.join(" · ")));
 
@@ -709,7 +709,7 @@ function bloqueEvaluacionesNuevas() {
   const caja = document.createDocumentFragment();
   if (datos.rol === "tutor") caja.append(formularioEvaluacion());
   const lista = datos.evaluaciones || [];
-  if (!lista.length) caja.append(el("p", "aviso", "El maestro todavía no publica evaluaciones."));
+  if (!lista.length) caja.append(el("p", "aviso", "El tutor todavía no publica evaluaciones."));
   for (const evaluacion of lista) caja.append(tarjetaEvaluacion(evaluacion));
   caja.append(el("h3", "", `Cuestionario de la lección ${leccionActual().numero}`));
   return caja;
@@ -723,7 +723,7 @@ function bloqueEvaluacion(leccion) {
     return caja;
   }
   if (!datos.preguntas.length) {
-    caja.append(el("p", "aviso", "Esta clase no tiene preguntas."));
+    caja.append(el("p", "aviso", "Esta lección no tiene preguntas."));
     return caja;
   }
   for (const pregunta of datos.preguntas) {
@@ -807,7 +807,7 @@ function bloqueCalificaciones() {
   const tabla = document.createElement("table");
   const cabeza = document.createElement("thead");
   const fila = document.createElement("tr");
-  for (const nombre of ["Alumno", "Clase", "Puntaje"]) fila.append(el("th", "", nombre));
+  for (const nombre of ["Alumno", "Lección", "Puntaje"]) fila.append(el("th", "", nombre));
   cabeza.append(fila);
   const cuerpo = document.createElement("tbody");
   if (!datos.calificaciones.length) cuerpo.append(el("tr", ""));
@@ -823,7 +823,7 @@ function bloqueCalificaciones() {
   tabla.append(cabeza, cuerpo);
   const caja = document.createDocumentFragment();
   caja.append(el("p", "detalle-recurso", datos.rol === "tutor" ? "Ves las calificaciones de todos los alumnos." : "Estas son tus calificaciones."));
-  caja.append(el("h3", "", "Cuestionarios de clase"));
+  caja.append(el("h3", "", "Cuestionarios de lección"));
   caja.append(tabla);
   caja.append(el("h3", "", "Evaluaciones"));
   const evals = document.createElement("table");
@@ -861,12 +861,12 @@ function pintarCentro() {
     if (datos.rol === "tutor") {
       centro.append(bloqueGestionLecciones(null));
     } else {
-      centro.append(el("p", "aviso", "El maestro todavía no ha creado lecciones para este curso."));
+      centro.append(el("p", "aviso", "El tutor todavía no ha creado lecciones para esta tutoría."));
     }
     return;
   }
   const cabeza = el("div", "centro-head");
-  const titulo = vista === "foro" ? "Foro del curso"
+  const titulo = vista === "foro" ? "Foro de la tutoría"
     : vista === "recursos" ? "Recursos"
     : vista === "actividades" ? "Actividades"
     : vista === "evaluaciones" ? "Evaluaciones"
@@ -905,7 +905,7 @@ function pintarMensajes(mensajes) {
   const caja = document.getElementById("mensajes");
   if (!caja) return;
   caja.replaceChildren();
-  if (!mensajes.length) caja.append(el("p", "aviso", "El chat del curso está vacío."));
+  if (!mensajes.length) caja.append(el("p", "aviso", "El chat de la tutoría está vacío."));
   let dia = "";
   for (const mensaje of mensajes) {
     const fecha = hora(mensaje.fecha_envio);
@@ -947,7 +947,7 @@ function pintarChat() {
   const cabeza = el("div", "chat-head");
   cabeza.append(el("span", "burbuja-icono", "💬"));
   const textos = el("div");
-  textos.append(el("h2", "", "Chat del curso"));
+  textos.append(el("h2", "", "Chat de la tutoría"));
   textos.append(el("p", "", datos.curso.titulo));
   cabeza.append(textos, el("span", "chip", `${datos.participantes.length} participantes`));
   const tabs = el("div", "chat-tabs");
@@ -1005,7 +1005,7 @@ function pintarChat() {
 
 async function cargar() {
   if (!cursoId) {
-    document.getElementById("centro").replaceChildren(el("p", "aviso", "Falta el curso."));
+    document.getElementById("centro").replaceChildren(el("p", "aviso", "Falta la tutoría."));
     return;
   }
   const leccion = new URLSearchParams(location.search).get("leccion") || "";
@@ -1021,7 +1021,7 @@ async function cargar() {
   datos = data;
   document.title = `${data.curso.titulo} | Agenda-hub`;
   const miga = document.getElementById("crumb");
-  miga.replaceChildren(el("a", "", "Mis cursos"), el("span", "", "›"), el("strong", "", data.curso.titulo));
+  miga.replaceChildren(el("a", "", "Mis tutorías"), el("span", "", "›"), el("strong", "", data.curso.titulo));
   miga.firstChild.href = "mis-cursos.html";
   pintarMenu();
   pintarCentro();

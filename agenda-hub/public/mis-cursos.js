@@ -13,41 +13,41 @@
 
   const { ok, data } = await api("/api/aula/mios");
   if (!ok) {
-    estado.textContent = data.error || "No se pudieron cargar tus cursos.";
+    estado.textContent = data.error || "No se pudieron cargar tus tutorías.";
     return;
   }
   const cursos = data.cursos || [];
   if (cursos.length) {
-    estado.textContent = `${cursos.length} ${cursos.length === 1 ? "curso" : "cursos"}.`;
+    estado.textContent = `${cursos.length} ${cursos.length === 1 ? "tutoría" : "tutorías"}.`;
   } else {
-    estado.textContent = "Todavía no tienes cursos. ";
+    estado.textContent = "Todavía no tienes tutorías. ";
     const enlace = el("a", "", "Explora el catálogo");
     enlace.href = "cursos.html";
-    estado.append(enlace, " e inscríbete en uno.");
+    estado.append(enlace, " y reserva una tutoría.");
   }
 
   for (const curso of cursos) {
     const fila = el("article", "curso-fila");
     const texto = el("div");
     texto.append(el("h2", "", curso.titulo));
-    texto.append(el("p", "", `${curso.es_mio ? "Impartes este curso" : curso.tutor} · ${curso.lecciones} clases · ${curso.progreso}%`));
-    const entrar = el("a", "primario", "Entrar a la clase");
+    texto.append(el("p", "", `${curso.es_mio ? "Impartes esta tutoría" : curso.tutor} · ${curso.lecciones} sesiones · ${curso.progreso}%`));
+    const entrar = el("a", "primario", "Entrar al aula");
     entrar.href = `aula.html?curso=${curso.id}&leccion=1`;
     const acciones = el("div", "acciones-curso");
     acciones.append(entrar);
     if (curso.es_mio) {
-      const eliminar = el("button", "boton-peligro", "Eliminar curso");
+      const eliminar = el("button", "boton-peligro", "Eliminar tutoría");
       eliminar.type = "button";
       eliminar.addEventListener("click", async () => {
         const confirmado = confirm(
-          `¿Eliminar "${curso.titulo}"? Se borrarán sus lecciones, actividades, inscripciones y archivos. Esta acción no se puede deshacer.`
+          `¿Eliminar "${curso.titulo}"? Se borrarán sus lecciones, actividades, reservas y archivos. Esta acción no se puede deshacer.`
         );
         if (!confirmado) return;
         eliminar.disabled = true;
         estado.textContent = `Eliminando "${curso.titulo}"...`;
         const respuesta = await api(`/api/cursos/${curso.id}`, { method: "DELETE" });
         if (!respuesta.ok) {
-          estado.textContent = respuesta.data.error || "No se pudo eliminar el curso.";
+          estado.textContent = respuesta.data.error || "No se pudo eliminar la tutoría.";
           eliminar.disabled = false;
           return;
         }
