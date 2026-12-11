@@ -92,30 +92,27 @@ con la siguiente estructura:
 Nota: Si utilizas XAMPP, asegúrate de tener iniciado el módulo MySQL antes de
 continuar.
 
-PASO 4: Crear y poblar la base de datos
+PASO 4: Crear e importar la base de datos
 
-  A) Importar el esquema base:
-     Abre phpMyAdmin (o tu terminal de MySQL) e importa el archivo principal
-     database/agenda_hub.sql:
-       mysql -u root -p < database/agenda_hub.sql
-     (Si actualizas desde una versión anterior de la base, ejecuta también:
-       mysql -u root -p < database/cursos.sql)
+  A) Crear la base de datos en phpMyAdmin o terminal MySQL:
+     Crea una base de datos llamada agenda_hub con cotejamiento utf8mb4_unicode_ci:
+       CREATE DATABASE IF NOT EXISTS agenda_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-  B) Aplicar tablas del aula y actividades:
-     Ejecuta el script automatizado en Node para crear las tablas de lecciones,
-     recursos, foro, tareas y evaluaciones:
-       node database/_aplicar.js
+  B) Importar el respaldo completo (database/agenda_hub.sql):
+     Abre phpMyAdmin (pestaña Importar) o tu terminal de MySQL e importa el archivo
+     principal database/agenda_hub.sql:
+       mysql -u root -p agenda_hub < database/agenda_hub.sql
 
-  C) Crear la cuenta de Administrador:
-     Con ADMIN_EMAIL y ADMIN_PASSWORD definidos en tu .env (la contraseña debe
-     tener al menos 12 caracteres), ejecuta:
+     Nota: Este archivo ya incluye las 25 tablas completas del sistema (usuarios,
+     perfiles de tutores, materias, tutorías, lecciones, recursos, actividades,
+     entregas, evaluaciones, foro y chat en tiempo real), además de las cuentas de
+     demostración y el usuario administrador inicial (admin@agendahub.com).
+     No es necesario ejecutar cursos.sql, database/_aplicar.js ni database/sembrar-aula.js.
+
+  C) (Opcional) Crear una cuenta de Administrador adicional:
+     Si deseas registrar un administrador distinto con ADMIN_EMAIL y ADMIN_PASSWORD
+     definidos en tu .env (la contraseña debe tener al menos 12 caracteres), ejecuta:
        node database/crear-admin.js
-
-  D) (Opcional) Cargar datos de prueba:
-     Si deseas probar la plataforma con tutores, estudiantes, cursos y clases
-     ya creadas:
-       mysql -u root -p < database/datos_prueba.sql
-       node database/sembrar-aula.js
 
 PASO 5: Iniciar el servidor
   - Modo normal:
