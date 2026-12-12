@@ -97,17 +97,19 @@ PASO 4: Crear e importar la base de datos
   A) Crear la base de datos en phpMyAdmin o terminal MySQL:
      Crea una base de datos llamada agenda_hub con cotejamiento utf8mb4_unicode_ci:
        CREATE DATABASE IF NOT EXISTS agenda_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+       
+  **Si no quieres usar la terminar o crear la base de datos por miedo a no saber que estas modificando, solamente entra a phpmyadmin y busca al apartado de importar e importas la base de datos agenda_hub.sql**
 
   B) Importar el respaldo completo (database/agenda_hub.sql):
-     Abre phpMyAdmin (pestaña Importar) o tu terminal de MySQL e importa el archivo
+     Abre phpMyAdmin (pestaña Importar y ahi solo buscas el archivo .sql que descargaste desde el repo e importas) o tu terminal de MySQL e importa el archivo
      principal database/agenda_hub.sql:
        mysql -u root -p agenda_hub < database/agenda_hub.sql
 
      Nota: Este archivo ya incluye las 25 tablas completas del sistema (usuarios,
      perfiles de tutores, materias, tutorías, lecciones, recursos, actividades,
      entregas, evaluaciones, foro y chat en tiempo real), además de las cuentas de
-     demostración y el usuario administrador inicial (admin@agendahub.com).
-     No es necesario ejecutar cursos.sql, database/_aplicar.js ni database/sembrar-aula.js.
+     demostración y el usuario administrador inicial (admin@agendahub.com) mas abajo se indica su contraseña.
+     
 
   C) (Opcional) Crear una cuenta de Administrador adicional:
      Si deseas registrar un administrador distinto con ADMIN_EMAIL y ADMIN_PASSWORD
@@ -154,12 +156,12 @@ Abre tu navegador en: http://localhost:3000
 --------------------------------------------------------------------------------
 🔧 DIAGNÓSTICO Y SOLUCIÓN DE PROBLEMAS
 --------------------------------------------------------------------------------
-Si tienes problemas al iniciar sesión o conectar con la base de datos, ejecuta:
-  node database/diagnostico.js
-
 Errores comunes:
 * "Falta JWT_SECRET en el archivo .env (mínimo 32 caracteres)":
   Asegúrate de que JWT_SECRET en tu .env tenga al menos 32 caracteres.
+    GENERACION DE JWT SECRET:
+  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+  
 * "ECONNREFUSED" / "ETIMEDOUT":
   Verifica que el servicio de MySQL esté encendido y que DB_HOST sea 127.0.0.1
   en lugar de localhost (especialmente en Windows con XAMPP).
@@ -182,6 +184,4 @@ Errores comunes:
 * Agenda (/api/agenda):
   GET / (eventos de inicio de curso y entregas próximas del usuario)
 
-  GENERACION DE JWT SECRET:
-  node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ================================================================================
