@@ -821,15 +821,19 @@ function tarjetaActividad(actividad) {
   if (datos.rol === "tutor") meta.push(`${actividad.entregas.length} entrega(s)`);
   tarjeta.append(el("p", "aviso", meta.join(" · ")));
 
-  // Si la actividad tiene archivo guía adjunto por el tutor
+  // Archivo guía adjunto por el tutor
   if (actividad.archivoUrl) {
-    const guia = el("p", "");
-    const enlaceGuia = el("a", "primario", `Descargar material de apoyo (${actividad.archivoNombre || "Archivo"})`);
+    const guia = el("div", "");
+    guia.style.margin = "10px 0";
+    const enlaceGuia = el("a", "primario", `⬇ Descargar actividad: ${actividad.archivoNombre || "Material de apoyo"}`);
     enlaceGuia.href = actividad.archivoUrl;
+    enlaceGuia.download = actividad.archivoNombre || "";
     enlaceGuia.target = "_blank";
     enlaceGuia.rel = "noopener noreferrer";
     guia.append(enlaceGuia);
     tarjeta.append(guia);
+  } else {
+    tarjeta.append(el("p", "aviso", "📎 Esta actividad no tiene archivo adjunto (solo instrucciones en texto)."));
   }
 
   if (datos.rol === "tutor") {
@@ -1323,6 +1327,17 @@ function pintarChat() {
         }
         lista.append(fila);
       }
+    }
+    for (const act of datos.actividades || []) {
+      if (!act.archivoUrl) continue;
+      const fila = el("div", "persona");
+      const a = el("a", "", `📝 Actividad: ${act.archivoNombre || act.titulo}`);
+      a.href = act.archivoUrl;
+      a.download = act.archivoNombre || "";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      fila.append(a);
+      lista.append(fila);
     }
     if (!lista.children.length) lista.append(el("p", "aviso", "Aún no hay archivos subidos en este curso."));
     chat.append(lista);
